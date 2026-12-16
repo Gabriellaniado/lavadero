@@ -8,6 +8,9 @@ import { redirect } from "next/navigation";
 
 export type SessionData = { lavaderoId?: number };
 
+const EXAMPLE_SESSION_SECRET =
+  "cambia-este-secreto-por-uno-de-al-menos-32-caracteres";
+
 export const sessionOptions: SessionOptions = {
   cookieName: "lavadero_session",
   get password(): string {
@@ -15,6 +18,14 @@ export const sessionOptions: SessionOptions = {
     if (!secret || secret.length < 32) {
       throw new Error(
         "SESSION_SECRET debe estar configurada y tener al menos 32 caracteres",
+      );
+    }
+    if (
+      process.env.NODE_ENV === "production" &&
+      secret === EXAMPLE_SESSION_SECRET
+    ) {
+      throw new Error(
+        "SESSION_SECRET no puede usar el valor de ejemplo en producción; generá una propia con 'openssl rand -hex 32'",
       );
     }
     return secret;
