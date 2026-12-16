@@ -14,6 +14,7 @@ export function FormularioNuevoPedido() {
 
   const [telefono, setTelefono] = useState("");
   const [nombre, setNombre] = useState("");
+  const [total, setTotal] = useState("");
   const [clienteEncontrado, setClienteEncontrado] =
     useState<ClienteSugerido | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -176,11 +177,11 @@ export function FormularioNuevoPedido() {
         <input
           id="total"
           name="total"
-          type="number"
+          type="text"
           inputMode="numeric"
-          min={1}
-          step={1}
           required
+          value={total}
+          onChange={(e) => setTotal(e.target.value)}
           placeholder="Ej: 5000"
           className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none"
         />

@@ -8,12 +8,20 @@ type SelectorFechaProps = {
   hoy: string;
 };
 
+function esFechaNavegable(fecha: string): boolean {
+  const match = /^(\d{4})-\d{2}-\d{2}$/.exec(fecha);
+  if (!match) {
+    return false;
+  }
+  return Number(match[1]) > 1900;
+}
+
 export function SelectorFecha({ fecha, hoy }: SelectorFechaProps) {
   const router = useRouter();
   const [valor, setValor] = useState(fecha);
 
   function navegar(nuevaFecha: string) {
-    if (!nuevaFecha) {
+    if (!esFechaNavegable(nuevaFecha)) {
       return;
     }
     router.push(`/caja?fecha=${encodeURIComponent(nuevaFecha)}`);

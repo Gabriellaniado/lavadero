@@ -25,9 +25,24 @@ function construirUrl(texto: string, estado?: Estado): string {
 export function BuscadorPedidos({ estado, valorInicial = "" }: Props) {
   const router = useRouter();
   const [valor, setValor] = useState(valorInicial);
+  const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const esperadoRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (esperadoRef.current !== null) {
+      if (valorInicial === esperadoRef.current) {
+        esperadoRef.current = null;
+      } else {
+        return;
+      }
+    }
+    if (
+      timerRef.current !== null ||
+      document.activeElement === inputRef.current
+    ) {
+      return;
+    }
     setValor(valorInicial);
   }, [valorInicial]);
 
@@ -40,6 +55,10 @@ export function BuscadorPedidos({ estado, valorInicial = "" }: Props) {
   }, []);
 
   function navegar(nuevoTexto: string) {
+    const limpio = nuevoTexto.trim();
+    if (esperadoRef.current !== null || limpio !== valorInicial) {
+      esperadoRef.current = limpio;
+    }
     router.replace(construirUrl(nuevoTexto, estado));
   }
 
@@ -49,6 +68,7 @@ export function BuscadorPedidos({ estado, valorInicial = "" }: Props) {
       clearTimeout(timerRef.current);
     }
     timerRef.current = setTimeout(() => {
+      timerRef.current = null;
       navegar(nuevoValor);
     }, 250);
   }
@@ -57,6 +77,7 @@ export function BuscadorPedidos({ estado, valorInicial = "" }: Props) {
     event.preventDefault();
     if (timerRef.current) {
       clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
     navegar(valor);
   }
@@ -64,6 +85,7 @@ export function BuscadorPedidos({ estado, valorInicial = "" }: Props) {
   function handleLimpiar() {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
     setValor("");
     navegar("");
@@ -80,6 +102,7 @@ export function BuscadorPedidos({ estado, valorInicial = "" }: Props) {
       {estado ? <input type="hidden" name="estado" value={estado} /> : null}
       <div className="relative flex-1">
         <input
+          ref={inputRef}
           type="search"
           name="q"
           value={valor}
