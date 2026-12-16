@@ -13,7 +13,7 @@ Pedidos del usuario tras usar la interfaz de H09/H10. Reemplazan lo que digan H0
 5. En `/pedidos/<id>/guardado` el botón secundario deja de ser `Cargar otro`: es `Ir al inicio`, link a `/pedidos`.
 6. `Avisarle que está lista` lleva el logo de WhatsApp (SVG inline, `aria-hidden`). Cuando también está `Cobrar $X`, el aviso va **arriba** de `Cobrar`.
 7. Transferencia y Mercado Pago son lo mismo: en `/cobrar` hay tres medios, `Efectivo`, `Transferencia / Mercado Pago` (se guarda como `transferencia`) y `Tarjeta`. La caja muestra una sola fila `Transferencia / Mercado Pago` que suma ambos. Los pagos viejos `mercado_pago` se muestran con esa misma etiqueta.
-8. En un pedido **entregado**, en lugar del link `Ver pagos` se muestra `Volver al inicio` (link a `/pedidos`).
+8. En un pedido **entregado** se muestra `Volver al inicio` (link a `/pedidos`) y debajo, chiquito, el link `Ver pagos` (se conserva porque es por donde se anula un cobro mal cargado).
 
 ## Tests
 Unitarios para cada criterio. Ningún e2e nuevo: sólo ajustar los 15 que quedan de H12 donde cambien textos.
