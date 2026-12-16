@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BuscadorPedidos } from "@/components/lista/BuscadorPedidos";
 import { ListaPedidos } from "@/components/lista/ListaPedidos";
 import { PestanasEstado } from "@/components/lista/PestanasEstado";
@@ -41,9 +42,17 @@ export default async function PedidosPage({
 
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
-        Pedidos
-      </h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+          Pedidos
+        </h1>
+        <Link
+          href="/pedidos/nuevo"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-sky-700 px-4 py-2 text-base font-semibold text-white transition-colors duration-150 ease-out hover:bg-sky-800 active:scale-[0.98]"
+        >
+          + Nuevo
+        </Link>
+      </div>
 
       <BuscadorPedidos estado={estado} valorInicial={texto ?? ""} />
       <PestanasEstado estadoActual={estado} texto={texto} />

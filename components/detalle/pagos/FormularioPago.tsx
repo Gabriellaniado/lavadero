@@ -14,8 +14,11 @@ const OPCIONES_MEDIO: ReadonlyArray<{
   emoji: string;
 }> = [
   { valor: "efectivo", etiqueta: "Efectivo", emoji: "💵" },
-  { valor: "transferencia", etiqueta: "Transferencia", emoji: "🏦" },
-  { valor: "mercado_pago", etiqueta: "Mercado Pago", emoji: "📱" },
+  {
+    valor: "transferencia",
+    etiqueta: "Transferencia / Mercado Pago",
+    emoji: "📱",
+  },
   { valor: "tarjeta", etiqueta: "Tarjeta", emoji: "💳" },
 ];
 
@@ -180,13 +183,13 @@ export function FormularioPago({
           ¿Cómo pagó?
         </legend>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2.5">
           {OPCIONES_MEDIO.map((opcion) => {
             const seleccionado = medio === opcion.valor;
             return (
               <label
                 key={opcion.valor}
-                className={`flex min-h-[76px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-3 py-3 text-center transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.97] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-700 motion-reduce:transition-none motion-reduce:active:scale-100 ${
+                className={`flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3.5 transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.98] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-700 motion-reduce:transition-none motion-reduce:active:scale-100 ${
                   seleccionado
                     ? "border-sky-700 bg-sky-50/70 text-sky-950"
                     : "border-neutral-200 bg-white text-neutral-800 hover:border-neutral-300"

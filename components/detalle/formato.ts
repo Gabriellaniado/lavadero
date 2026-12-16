@@ -5,8 +5,8 @@ export const ERROR_RED =
 
 export const ETIQUETAS_MEDIO: Record<Medio, string> = {
   efectivo: "Efectivo",
-  transferencia: "Transferencia",
-  mercado_pago: "Mercado Pago",
+  transferencia: "Transferencia / Mercado Pago",
+  mercado_pago: "Transferencia / Mercado Pago",
   tarjeta: "Tarjeta",
 };
 

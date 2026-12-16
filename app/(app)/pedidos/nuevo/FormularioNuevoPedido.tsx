@@ -177,6 +177,26 @@ export function FormularioNuevoPedido() {
     <form action={formAction} className="space-y-5">
       <div className="space-y-1.5">
         <label
+          htmlFor="nombre"
+          className="block text-base font-semibold text-neutral-900"
+        >
+          Nombre
+        </label>
+        <input
+          id="nombre"
+          name="nombre"
+          type="text"
+          required
+          autoComplete="name"
+          value={nombre}
+          onChange={(e) => handleNombreChange(e.target.value)}
+          placeholder="Nombre del cliente"
+          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <label
           htmlFor="telefono"
           className="block text-base font-semibold text-neutral-900"
         >
@@ -208,33 +228,13 @@ export function FormularioNuevoPedido() {
                   nombreAutocompletadoRef.current = clienteEncontrado.nombre;
                   setNombre(clienteEncontrado.nombre);
                 }}
-                className="font-semibold underline"
+                className="font-semibold underline transition-colors hover:text-emerald-900"
               >
                 Usar nombre
               </button>
             ) : null}
           </div>
         ) : null}
-      </div>
-
-      <div className="space-y-1.5">
-        <label
-          htmlFor="nombre"
-          className="block text-base font-semibold text-neutral-900"
-        >
-          Nombre
-        </label>
-        <input
-          id="nombre"
-          name="nombre"
-          type="text"
-          required
-          autoComplete="name"
-          value={nombre}
-          onChange={(e) => handleNombreChange(e.target.value)}
-          placeholder="Nombre del cliente"
-          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
-        />
       </div>
 
       <div className="space-y-1.5">

@@ -1,5 +1,4 @@
 import { getDb } from "@/db/client";
-import type { Medio } from "@/db/schema";
 import { type Caja, cajaDelDia } from "@/lib/caja";
 import { ErrorDominio } from "@/lib/errors";
 import { requireLavaderoId } from "@/lib/session";
@@ -7,11 +6,16 @@ import { SelectorFecha } from "./SelectorFecha";
 
 export const dynamic = "force-dynamic";
 
-const MEDIOS: { clave: Medio; etiqueta: string }[] = [
-  { clave: "efectivo", etiqueta: "Efectivo" },
-  { clave: "transferencia", etiqueta: "Transferencia" },
-  { clave: "mercado_pago", etiqueta: "Mercado Pago" },
-  { clave: "tarjeta", etiqueta: "Tarjeta" },
+const FILAS_CAJA: {
+  etiqueta: string;
+  monto: (porMedio: Caja["porMedio"]) => number;
+}[] = [
+  { etiqueta: "Efectivo", monto: (m) => m.efectivo },
+  {
+    etiqueta: "Transferencia / Mercado Pago",
+    monto: (m) => m.transferencia + m.mercado_pago,
+  },
+  { etiqueta: "Tarjeta", monto: (m) => m.tarjeta },
 ];
 
 function hoyEnArgentina(ahora: Date = new Date()): string {
@@ -99,14 +103,14 @@ export default async function CajaPage({
               Cobrado por medio de pago
             </h2>
             <dl className="divide-y divide-neutral-200">
-              {MEDIOS.map(({ clave, etiqueta }) => (
+              {FILAS_CAJA.map(({ etiqueta, monto }) => (
                 <div
-                  key={clave}
+                  key={etiqueta}
                   className="flex items-center justify-between px-4 py-3.5 text-base"
                 >
                   <dt className="text-neutral-700">{etiqueta}</dt>
                   <dd className="font-semibold tabular-nums text-neutral-900">
-                    {formatearPesos(caja.porMedio[clave])}
+                    {formatearPesos(monto(caja.porMedio))}
                   </dd>
                 </div>
               ))}
