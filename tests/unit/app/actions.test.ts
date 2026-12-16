@@ -1,0 +1,280 @@
+import { revalidatePath } from "next/cache";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  buscarClienteAction,
+  crearPedidoAction,
+} from "@/app/(app)/pedidos/nuevo/actions";
+import { iniciarSesion } from "@/app/login/actions";
+import {
+  obtenerPagosDePedido,
+  obtenerPedidoDetalle,
+  obtenerTienePagosVigentes,
+} from "@/components/detalle/datos";
+import {
+  cancelarAction,
+  entregarAction,
+  marcarListoAction,
+} from "@/components/detalle/estado/actions";
+import {
+  anularPagoAction,
+  registrarPagoAction,
+} from "@/components/detalle/pagos/actions";
+import { cerrarSesion } from "@/components/salir/actions";
+import { getDb } from "@/db/client";
+import { autenticar } from "@/lib/auth";
+import { ErrorDominio } from "@/lib/errors";
+import { anularPago, registrarPago } from "@/lib/pagos";
+import { buscarClientePorTelefono, crearPedido } from "@/lib/pedidos/crear";
+import { cancelar, entregar, marcarListo } from "@/lib/pedidos/estado";
+import { getSession, requireLavaderoId } from "@/lib/session";
+import { fakeDb } from "../helpers/fakeDb";
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  },
+}));
+vi.mock("@/lib/session", () => ({
+  getSession: vi.fn(),
+  requireLavaderoId: vi.fn(),
+}));
+vi.mock("@/lib/auth", () => ({ autenticar: vi.fn() }));
+vi.mock("@/lib/pagos", () => ({ anularPago: vi.fn(), registrarPago: vi.fn() }));
+vi.mock("@/lib/pedidos/crear", () => ({
+  buscarClientePorTelefono: vi.fn(),
+  crearPedido: vi.fn(),
+}));
+vi.mock("@/lib/pedidos/estado", () => ({
+  cancelar: vi.fn(),
+  entregar: vi.fn(),
+  marcarListo: vi.fn(),
+}));
+
+const db = {} as ReturnType<typeof getDb>;
+const form = (campos: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(campos)) f.set(k, v);
+  return f;
+};
+const revalidadas = () => vi.mocked(revalidatePath).mock.calls.map((c) => c[0]);
+const delPedido5 = ["/pedidos/5", "/pedidos/5/pagos", "/pedidos", "/caja"];
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(getDb).mockReturnValue(db);
+  vi.mocked(requireLavaderoId).mockResolvedValue(1);
+});
+
+describe.each([
+  ["marcarListoAction", marcarListoAction, marcarListo],
+  ["entregarAction", entregarAction, entregar],
+  ["cancelarAction", cancelarAction, cancelar],
+])("%s", (_nombre, action, operacion) => {
+  it("ejecuta con el lavadero de la sesión y revalida", async () => {
+    expect(await action(5)).toEqual({ ok: true });
+    expect(operacion).toHaveBeenCalledWith(db, 1, 5);
+    expect(revalidadas()).toEqual(delPedido5);
+  });
+
+  it.each([0, -1, 1.5, NaN])("id %s: DATOS_INVALIDOS sin tocar nada", async (id) => {
+    expect(await action(id)).toMatchObject({ ok: false, codigo: "DATOS_INVALIDOS" });
+    expect(operacion).not.toHaveBeenCalled();
+  });
+
+  it.each(["NO_ENCONTRADO", "TRANSICION_INVALIDA"] as const)("%s se devuelve como resultado y no revalida", async (codigo) => {
+    vi.mocked(operacion).mockRejectedValue(new ErrorDominio(codigo));
+    expect(await action(5)).toEqual({ ok: false, codigo, mensaje: new ErrorDominio(codigo).message });
+    expect(revalidadas()).toEqual([]);
+  });
+
+  it("un error inesperado se propaga", async () => {
+    vi.mocked(operacion).mockRejectedValue(new Error("conexión"));
+    await expect(action(5)).rejects.toThrow("conexión");
+  });
+
+  it("sin sesión no ejecuta", async () => {
+    vi.mocked(requireLavaderoId).mockRejectedValue(new Error("REDIRECT:/login"));
+    await expect(action(5)).rejects.toThrow("REDIRECT:/login");
+    expect(operacion).not.toHaveBeenCalled();
+  });
+});
+
+describe("registrarPagoAction", () => {
+  it.each(["3000", "3.000", "$3.000"])("parsea %j y registra", async (monto) => {
+    expect(await registrarPagoAction(5, { monto, medio: "tarjeta" })).toEqual({ ok: true });
+    expect(registrarPago).toHaveBeenCalledWith(db, 1, 5, { monto: 3000, medio: "tarjeta" });
+    expect(revalidadas()).toEqual(delPedido5);
+  });
+
+  it.each(["", "0", "abc", "1,5"])("monto %j: DATOS_INVALIDOS sin registrar", async (monto) => {
+    expect(await registrarPagoAction(5, { monto, medio: "efectivo" })).toMatchObject({ codigo: "DATOS_INVALIDOS" });
+    expect(registrarPago).not.toHaveBeenCalled();
+  });
+
+  it("error de dominio se devuelve y no revalida", async () => {
+    vi.mocked(registrarPago).mockRejectedValue(new ErrorDominio("SUPERA_SALDO"));
+    expect(await registrarPagoAction(5, { monto: "3000", medio: "efectivo" })).toMatchObject({ ok: false, codigo: "SUPERA_SALDO" });
+    expect(revalidadas()).toEqual([]);
+  });
+
+  it("error inesperado se propaga", async () => {
+    vi.mocked(registrarPago).mockRejectedValue(new Error("conexión"));
+    await expect(registrarPagoAction(5, { monto: "1", medio: "efectivo" })).rejects.toThrow("conexión");
+  });
+});
+
+describe("anularPagoAction", () => {
+  it("anula con el lavadero de la sesión y revalida", async () => {
+    expect(await anularPagoAction(5, 9)).toEqual({ ok: true });
+    expect(anularPago).toHaveBeenCalledWith(db, 1, 9);
+    expect(revalidadas()).toEqual(delPedido5);
+  });
+
+  it.each(["NO_ENCONTRADO", "YA_ANULADO"] as const)("%s se devuelve y no revalida", async (codigo) => {
+    vi.mocked(anularPago).mockRejectedValue(new ErrorDominio(codigo));
+    expect(await anularPagoAction(5, 9)).toMatchObject({ ok: false, codigo });
+    expect(revalidadas()).toEqual([]);
+  });
+
+  it("error inesperado se propaga", async () => {
+    vi.mocked(anularPago).mockRejectedValue(new Error("conexión"));
+    await expect(anularPagoAction(5, 9)).rejects.toThrow("conexión");
+  });
+});
+
+describe("buscarClienteAction", () => {
+  it("busca dentro del lavadero de la sesión", async () => {
+    vi.mocked(buscarClientePorTelefono).mockResolvedValue({ id: 3, nombre: "Ana" });
+    expect(await buscarClienteAction("1123456789")).toEqual({ id: 3, nombre: "Ana" });
+    expect(buscarClientePorTelefono).toHaveBeenCalledWith(db, 1, "1123456789");
+  });
+});
+
+describe("crearPedidoAction", () => {
+  const datos = { nombre: "Ana", telefono: "1123456789", total: "5.000" };
+  const crear = (campos: Record<string, string>) => crearPedidoAction(null, form(campos));
+
+  beforeEach(() => {
+    vi.mocked(crearPedido).mockResolvedValue({ id: 77, numero: 4 });
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["formulario vacío", {}],
+    ["nombre en blanco", { ...datos, nombre: "   " }],
+    ["total inválido", { ...datos, total: "abc" }],
+  ])("%s: DATOS_INVALIDOS sin crear", async (_caso, campos) => {
+    expect(await crear(campos)).toMatchObject({ ok: false, codigo: "DATOS_INVALIDOS" });
+    expect(crearPedido).not.toHaveBeenCalled();
+  });
+
+  it("sin teléfono no busca cliente, crea, revalida y redirige a guardado", async () => {
+    await expect(crear({ nombre: "Ana", total: "5.000" })).rejects.toThrow("REDIRECT:/pedidos/77/guardado");
+    expect(buscarClientePorTelefono).not.toHaveBeenCalled();
+    expect(crearPedido).toHaveBeenCalledWith(db, 1, { nombre: "Ana", telefono: "", total: 5000 });
+    expect(revalidadas()).toEqual(["/pedidos", "/caja"]);
+  });
+
+  it("teléfono nuevo: crea", async () => {
+    vi.mocked(buscarClientePorTelefono).mockResolvedValue(null);
+    await expect(crear(datos)).rejects.toThrow("REDIRECT:/pedidos/77/guardado");
+  });
+
+  it.each(["Ana", "  aNa "])("teléfono de la misma persona (%j): crea sin preguntar", async (nombre) => {
+    vi.mocked(buscarClientePorTelefono).mockResolvedValue({ id: 3, nombre: "Ana" });
+    await expect(crear({ ...datos, nombre })).rejects.toThrow("REDIRECT:/pedidos/77/guardado");
+  });
+
+  it.each(["", "999"])("teléfono de otra persona con confirmación %j: devuelve el conflicto y no crea", async (confirmarClienteId) => {
+    vi.mocked(buscarClientePorTelefono).mockResolvedValue({ id: 3, nombre: "Beto" });
+    expect(await crear({ ...datos, confirmarClienteId })).toEqual({
+      ok: false,
+      conflictoTelefono: { clienteId: 3, clienteNombre: "Beto" },
+    });
+    expect(crearPedido).not.toHaveBeenCalled();
+  });
+
+  it("teléfono de otra persona, confirmado: crea", async () => {
+    vi.mocked(buscarClientePorTelefono).mockResolvedValue({ id: 3, nombre: "Beto" });
+    await expect(crear({ ...datos, confirmarClienteId: "3" })).rejects.toThrow("REDIRECT:/pedidos/77/guardado");
+  });
+
+  it("error de dominio se devuelve y no revalida", async () => {
+    vi.mocked(crearPedido).mockRejectedValue(new ErrorDominio("DATOS_INVALIDOS"));
+    expect(await crear(datos)).toMatchObject({ ok: false, codigo: "DATOS_INVALIDOS" });
+    expect(revalidadas()).toEqual([]);
+  });
+
+  it("error inesperado se propaga", async () => {
+    vi.mocked(crearPedido).mockRejectedValue(new Error("conexión"));
+    await expect(crear(datos)).rejects.toThrow("conexión");
+  });
+});
+
+describe("iniciarSesion", () => {
+  it.each<[Record<string, string>]>([
+    [{}],
+    [{ usuario: "   ", password: "x" }],
+    [{ usuario: "ana" }],
+  ])("%j pide usuario y contraseña sin autenticar", async (campos) => {
+    expect(await iniciarSesion(null, form(campos))).toEqual({ error: "Ingresá tu usuario y contraseña." });
+    expect(autenticar).not.toHaveBeenCalled();
+  });
+
+  it("credenciales incorrectas: error y sin sesión", async () => {
+    vi.mocked(autenticar).mockResolvedValue(null);
+    expect(await iniciarSesion(null, form({ usuario: "ana", password: "mal" }))).toEqual({ error: "Usuario o contraseña incorrectos." });
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it("credenciales correctas: guarda el lavadero en la sesión y redirige", async () => {
+    vi.mocked(autenticar).mockResolvedValue({ lavaderoId: 8 });
+    const session = { lavaderoId: undefined as number | undefined, save: vi.fn() };
+    vi.mocked(getSession).mockResolvedValue(session as never);
+    await expect(iniciarSesion(null, form({ usuario: "ana", password: "bien" }))).rejects.toThrow("REDIRECT:/pedidos");
+    expect(session.lavaderoId).toBe(8);
+    expect(session.save).toHaveBeenCalledOnce();
+  });
+});
+
+describe("cerrarSesion", () => {
+  it("destruye la sesión y redirige a /login", async () => {
+    const destroy = vi.fn();
+    vi.mocked(getSession).mockResolvedValue({ destroy } as never);
+    await expect(cerrarSesion()).rejects.toThrow("REDIRECT:/login");
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+});
+
+describe("datos del detalle (consultas)", () => {
+  it("obtenerPedidoDetalle filtra por id y lavadero", async () => {
+    const f = fakeDb([[{ id: 5 }]]);
+    vi.mocked(getDb).mockReturnValue(f.db);
+    expect(await obtenerPedidoDetalle(1, 5)).toEqual({ id: 5 });
+    expect(f.where(0).params).toEqual([5, 1]);
+  });
+
+  it("obtenerPedidoDetalle sin fila da null", async () => {
+    vi.mocked(getDb).mockReturnValue(fakeDb([[]]).db);
+    expect(await obtenerPedidoDetalle(1, 5)).toBeNull();
+  });
+
+  it.each([
+    [[{ id: 9 }], true],
+    [[], false],
+  ])("obtenerTienePagosVigentes con %j → %s", async (filas, esperado) => {
+    const f = fakeDb([filas]);
+    vi.mocked(getDb).mockReturnValue(f.db);
+    expect(await obtenerTienePagosVigentes(1, 5)).toBe(esperado);
+    expect(f.where(0).sql).toContain('"anulado_at" is null');
+  });
+
+  it("obtenerPagosDePedido incluye los anulados y filtra por lavadero", async () => {
+    const filas = [{ id: 1 }, { id: 2 }];
+    const f = fakeDb([filas]);
+    vi.mocked(getDb).mockReturnValue(f.db);
+    expect(await obtenerPagosDePedido(1, 5)).toEqual(filas);
+    expect(f.where(0).params).toEqual([5, 1]);
+    expect(f.where(0).sql).not.toContain("anulado_at");
+  });
+});

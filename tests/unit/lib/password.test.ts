@@ -1,3 +1,4 @@
+import { scryptSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { hashPassword, verificarPassword } from "@/lib/password";
 
@@ -21,6 +22,19 @@ describe("hashPassword / verificarPassword", () => {
     expect(a).not.toBe(b);
     expect(await verificarPassword("x", a)).toBe(true);
     expect(await verificarPassword("x", b)).toBe(true);
+  });
+
+  const clave = (largo: number) => scryptSync("x", "sal", largo).toString("hex");
+  it.each([
+    ["no hex", "zz"],
+    ["vacía", ""],
+    ["hex válido seguido de basura", `${clave(64)}zz`],
+    ["hex de largo impar", `${clave(64)}a`],
+    ["más corta de lo esperado", clave(32)],
+    ["de un solo byte", clave(1)],
+    ["más larga de lo esperado", clave(65)],
+  ])("rechaza una clave %s", async (_caso, keyHex) => {
+    expect(await verificarPassword("x", `sal:${keyHex}`)).toBe(false);
   });
 
   it("no guarda la contraseña en claro", async () => {

@@ -82,6 +82,10 @@ export function FormularioNuevoPedido() {
           }
           return actual;
         });
+      } else if (nombreAutocompletadoRef.current !== null) {
+        const autocompletado = nombreAutocompletadoRef.current;
+        nombreAutocompletadoRef.current = null;
+        setNombre((actual) => (actual === autocompletado ? "" : actual));
       }
     } catch {
       if (seq === busquedaSeqRef.current) {
