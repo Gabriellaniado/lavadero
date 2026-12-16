@@ -14,7 +14,7 @@
     "db:seed": "tsx db/seed.ts"
   },
   "dependencies": {
-    "drizzle-orm": "^0.44.0",
+    "drizzle-orm": "^0.45.4",
     "iron-session": "^8.0.4",
     "next": "^16.0.0",
     "postgres": "^3.4.5",
