@@ -94,7 +94,7 @@ test.describe("H09 menú", () => {
       await expect(page).toHaveURL(new RegExp(`/pedidos/${id}${sub}$`));
       // Algo que sólo tiene la pantalla real: un 404 tampoco tiene menú.
       await expect(
-        sub === "/guardado" ? texto(page, "¡Pedido guardado!") : page.getByRole("link", { name: "Volver" }),
+        sub === "/guardado" ? page.getByRole("heading", { name: "¡Pedido guardado!" }) : page.getByRole("link", { name: "Volver" }),
       ).toBeVisible();
       await expect(menu(page)).toHaveCount(0);
       await expect(boton(page, "Salir")).toHaveCount(0);
@@ -176,7 +176,7 @@ test.describe("H09 pedido guardado", () => {
     await boton(page, "Guardar pedido").click();
 
     await expect(page).toHaveURL(/\/pedidos\/2\/guardado$/);
-    await expect(texto(page, "¡Pedido guardado!")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "¡Pedido guardado!" })).toBeVisible();
     await expect(texto(page, "Escribí en la bolsa:")).toBeVisible();
     await expect(page.getByTestId("numero-bolsa")).toHaveText(/^\s*1\s*$/);
     await expect(link(page, "Ver el pedido")).toHaveAttribute("href", "/pedidos/2");
