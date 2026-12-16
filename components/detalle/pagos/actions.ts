@@ -3,17 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
 import type { Medio } from "@/db/schema";
-import { ErrorDominio, type ResultadoAccion } from "@/lib/errors";
+import { ErrorDominio, mensajeDeError, type ResultadoAccion } from "@/lib/errors";
+import { parsearMonto } from "@/lib/monto";
 import { anularPago, registrarPago } from "@/lib/pagos";
 import { requireLavaderoId } from "@/lib/session";
-
-function parsearMonto(texto: string): number {
-  const recortado = texto.trim();
-  if (!/^\d+$/.test(recortado) && !/^\d{1,3}(\.\d{3})+$/.test(recortado)) {
-    return Number.NaN;
-  }
-  return Number(recortado.replace(/\./g, ""));
-}
 
 export async function registrarPagoAction(
   pedidoId: number,
@@ -21,6 +14,14 @@ export async function registrarPagoAction(
 ): Promise<ResultadoAccion> {
   const lavaderoId = await requireLavaderoId();
   const monto = parsearMonto(datos.monto);
+
+  if (monto === null) {
+    return {
+      ok: false,
+      codigo: "DATOS_INVALIDOS",
+      mensaje: mensajeDeError("DATOS_INVALIDOS"),
+    };
+  }
 
   try {
     await registrarPago(getDb(), lavaderoId, pedidoId, {

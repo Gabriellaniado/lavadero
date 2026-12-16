@@ -1,8 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 import type { Medio } from "@/db/schema";
 import { registrarPagoAction } from "./actions";
+
+const ERROR_RED = "No se pudo confirmar; revisá el historial antes de reintentar";
 
 const OPCIONES_MEDIO: ReadonlyArray<{ valor: Medio; etiqueta: string }> = [
   { valor: "efectivo", etiqueta: "Efectivo" },
@@ -18,6 +21,7 @@ export function FormularioPago({
   pedidoId: number;
   saldo: number;
 }) {
+  const router = useRouter();
   const [montoTexto, setMontoTexto] = useState("");
   const [medio, setMedio] = useState<Medio>("efectivo");
   const [error, setError] = useState<string | null>(null);
@@ -28,15 +32,21 @@ export function FormularioPago({
     setError(null);
 
     startTransition(async () => {
-      const resultado = await registrarPagoAction(pedidoId, {
-        monto: montoTexto,
-        medio,
-      });
-      if (!resultado.ok) {
-        setError(resultado.mensaje);
-        return;
+      try {
+        const resultado = await registrarPagoAction(pedidoId, {
+          monto: montoTexto,
+          medio,
+        });
+        if (!resultado.ok) {
+          setError(resultado.mensaje);
+          router.refresh();
+          return;
+        }
+        setMontoTexto("");
+      } catch {
+        setError(ERROR_RED);
+        router.refresh();
       }
-      setMontoTexto("");
     });
   }
 
