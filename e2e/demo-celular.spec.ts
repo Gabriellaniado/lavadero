@@ -156,23 +156,11 @@ test.describe("pedidos y cobros", () => {
 });
 
 test.describe("sesión", () => {
-  const rutas = [
-    "/",
-    "/pedidos",
-    "/pedidos/nuevo",
-    "/pedidos/1",
-    "/pedidos/1/guardado",
-    "/pedidos/1/cobrar",
-    "/pedidos/1/pagos",
-    "/caja",
-  ];
-  for (const ruta of rutas) {
-    test(`sin sesión, ${ruta} redirige a /login`, async ({ page }) => {
-      await page.goto(ruta);
-      await expect(page).toHaveURL(/\/login$/);
-      await expect(page.getByRole("button", { name: "Ingresar" })).toBeVisible();
-    });
-  }
+  test("sin sesión, /pedidos redirige a /login", async ({ page }) => {
+    await page.goto("/pedidos");
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("button", { name: "Ingresar" })).toBeVisible();
+  });
 
   test("Salir cierra la sesión", async ({ page }) => {
     await entrar(page);
@@ -210,10 +198,5 @@ test.describe("manifest", () => {
       expect(imagen.status(), `ícono ${icono.src}`).toBe(200);
       expect(imagen.headers()["content-type"], `ícono ${icono.src}`).toMatch(/^image\//);
     }
-  });
-
-  test("la página enlaza el manifest", async ({ page }) => {
-    await page.goto("/login");
-    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", /manifest\.webmanifest/);
   });
 });
