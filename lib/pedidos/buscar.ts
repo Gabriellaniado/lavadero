@@ -1,5 +1,16 @@
+import {
+  and,
+  desc,
+  eq,
+  ilike,
+  isNull,
+  like,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { Db } from "@/db/client";
-import type { Estado } from "@/db/schema";
+import { clientes, pagos, pedidos, type Estado } from "@/db/schema";
 
 export type PedidoResumen = {
   id: number;
@@ -12,10 +23,96 @@ export type PedidoResumen = {
   createdAt: Date;
 };
 
+const MAX_INT4 = 2147483647;
+
+function escaparLike(valor: string): string {
+  return valor.replace(/[\\%_]/g, "\\$&");
+}
+
 export async function listarPedidos(
-  _db: Db,
-  _lavaderoId: number,
-  _filtro?: { estado?: Estado; texto?: string },
+  db: Db,
+  lavaderoId: number,
+  filtro?: { estado?: Estado; texto?: string },
 ): Promise<PedidoResumen[]> {
-  throw new Error("no implementado");
+  const condiciones: SQL[] = [eq(pedidos.lavaderoId, lavaderoId)];
+
+  if (filtro?.estado) {
+    condiciones.push(eq(pedidos.estado, filtro.estado));
+  }
+
+  const texto = filtro?.texto?.trim();
+  if (texto) {
+    const condicionesTexto: SQL[] = [
+      ilike(clientes.nombre, `%${escaparLike(texto)}%`),
+    ];
+
+    const matchNumero = /^#?(\d+)$/.exec(texto);
+    if (matchNumero) {
+      const numero = Number(matchNumero[1]);
+      if (Number.isSafeInteger(numero) && numero >= 0 && numero <= MAX_INT4) {
+        condicionesTexto.push(eq(pedidos.numero, numero));
+      }
+    }
+
+    const digitos = texto.replace(/\D/g, "");
+    if (digitos.length > 0 && /^[\d\s\-+().#]+$/.test(texto)) {
+      condicionesTexto.push(like(clientes.telefono, `%${digitos}%`));
+    }
+
+    const filtroTexto = or(...condicionesTexto);
+    if (filtroTexto) {
+      condiciones.push(filtroTexto);
+    }
+  }
+
+  const filas = await db
+    .select({
+      id: pedidos.id,
+      numero: pedidos.numero,
+      cliente: clientes.nombre,
+      telefono: clientes.telefono,
+      estado: pedidos.estado,
+      total: pedidos.total,
+      pagado: sql<number>`coalesce(sum(${pagos.monto}), 0)::int`,
+      createdAt: pedidos.createdAt,
+    })
+    .from(pedidos)
+    .innerJoin(
+      clientes,
+      and(
+        eq(pedidos.clienteId, clientes.id),
+        eq(clientes.lavaderoId, lavaderoId),
+      ),
+    )
+    .leftJoin(
+      pagos,
+      and(
+        eq(pagos.pedidoId, pedidos.id),
+        eq(pagos.lavaderoId, lavaderoId),
+        isNull(pagos.anuladoAt),
+      ),
+    )
+    .where(and(...condiciones))
+    .groupBy(
+      pedidos.id,
+      pedidos.numero,
+      pedidos.estado,
+      pedidos.total,
+      pedidos.createdAt,
+      clientes.id,
+      clientes.nombre,
+      clientes.telefono,
+    )
+    .orderBy(desc(pedidos.numero));
+
+  return filas.map((fila) => ({
+    id: fila.id,
+    numero: fila.numero,
+    cliente: fila.cliente,
+    telefono: fila.telefono,
+    estado: fila.estado,
+    total: fila.total,
+    saldo: fila.total - Number(fila.pagado ?? 0),
+    createdAt: fila.createdAt,
+  }));
 }
