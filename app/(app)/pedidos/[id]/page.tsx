@@ -1,19 +1,19 @@
-import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { SeccionAviso } from "@/components/detalle/aviso/SeccionAviso";
-import { SeccionEstado } from "@/components/detalle/estado/SeccionEstado";
-import { SeccionPagos } from "@/components/detalle/pagos/SeccionPagos";
+import { BarraPedido } from "@/components/detalle/BarraPedido";
+import {
+  obtenerPedidoDetalle,
+  obtenerTienePagosVigentes,
+  parsearPedidoId,
+} from "@/components/detalle/datos";
+import { ControlesEstado } from "@/components/detalle/estado/ControlesEstado";
+import { formatearPesos } from "@/components/detalle/formato";
+import { PasosPedido } from "@/components/detalle/PasosPedido";
 import { getDb } from "@/db/client";
-import { clientes, pedidos } from "@/db/schema";
+import { linkAviso } from "@/lib/aviso";
+import { saldoDePedido } from "@/lib/saldo";
 import { requireLavaderoId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-
-const MAX_INT4 = 2147483647;
-
-function formatearPesos(monto: number): string {
-  return `$${new Intl.NumberFormat("es-AR").format(monto)}`;
-}
 
 export default async function DetallePedidoPage({
   params,
@@ -22,45 +22,97 @@ export default async function DetallePedidoPage({
 }) {
   const lavaderoId = await requireLavaderoId();
   const { id } = await params;
-  const pedidoId = Number(id);
+  const pedidoId = parsearPedidoId(id);
 
-  if (!Number.isInteger(pedidoId) || pedidoId <= 0 || pedidoId > MAX_INT4) {
+  if (pedidoId === null) {
+    notFound();
+  }
+
+  const pedido = await obtenerPedidoDetalle(lavaderoId, pedidoId);
+
+  if (!pedido) {
     notFound();
   }
 
   const db = getDb();
-  const [fila] = await db
-    .select({
-      id: pedidos.id,
-      numero: pedidos.numero,
-      total: pedidos.total,
-      estado: pedidos.estado,
-      createdAt: pedidos.createdAt,
-      clienteNombre: clientes.nombre,
-      clienteTelefono: clientes.telefono,
-    })
-    .from(pedidos)
-    .innerJoin(clientes, eq(pedidos.clienteId, clientes.id))
-    .where(and(eq(pedidos.id, pedidoId), eq(pedidos.lavaderoId, lavaderoId)));
+  const [saldo, tienePagosVigentes] = await Promise.all([
+    saldoDePedido(db, lavaderoId, pedido.id),
+    obtenerTienePagosVigentes(lavaderoId, pedido.id),
+  ]);
 
-  if (!fila) {
-    notFound();
-  }
+  const avisoHref =
+    pedido.estado === "listo"
+      ? linkAviso({
+          telefono: pedido.clienteTelefono,
+          cliente: pedido.clienteNombre,
+          numero: pedido.numero,
+          lavadero: pedido.lavaderoNombre,
+        })
+      : null;
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1 border-b border-neutral-200 pb-4">
-        <h1 className="text-xl font-semibold">Pedido #{fila.numero}</h1>
-        <p className="text-sm text-neutral-700">{fila.clienteNombre}</p>
-        {fila.clienteTelefono ? (
-          <p className="text-xs text-neutral-500">{fila.clienteTelefono}</p>
-        ) : null}
-        <p className="text-sm font-medium">Total: {formatearPesos(fila.total)}</p>
-      </header>
+    <div className="space-y-5">
+      <BarraPedido volverHref="/pedidos" numero={pedido.numero} />
 
-      <SeccionEstado pedidoId={fila.id} />
-      <SeccionPagos pedidoId={fila.id} />
-      <SeccionAviso pedidoId={fila.id} />
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+          {pedido.clienteNombre}
+        </h1>
+
+        <PasosPedido estado={pedido.estado} />
+
+        {pedido.estado !== "cancelado" ? (
+          saldo > 0 ? (
+            <section
+              aria-label="Saldo del pedido"
+              className="rounded-2xl border border-neutral-200 bg-neutral-50 px-5 py-4 text-center"
+            >
+              <p className="text-base font-medium text-neutral-600">
+                Falta cobrar
+              </p>
+              <p className="mt-1 text-4xl font-bold tracking-tight text-neutral-900 tabular-nums">
+                {formatearPesos(saldo)}
+              </p>
+              {saldo < pedido.total ? (
+                <p className="mt-1.5 text-sm text-neutral-500 tabular-nums">
+                  Total {formatearPesos(pedido.total)}
+                </p>
+              ) : null}
+            </section>
+          ) : (
+            <section
+              aria-label="Saldo del pedido"
+              className="flex items-center justify-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-emerald-900"
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  className="h-4 w-4"
+                  stroke="currentColor"
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4.5 10.5l3.5 3.5 7.5-7.5" />
+                </svg>
+              </span>
+              <p className="text-xl font-bold tracking-tight">Está pago</p>
+            </section>
+          )
+        ) : null}
+      </div>
+
+      <ControlesEstado
+        pedidoId={pedido.id}
+        estado={pedido.estado}
+        saldo={saldo}
+        tienePagosVigentes={tienePagosVigentes}
+        avisoHref={avisoHref}
+      />
     </div>
   );
 }

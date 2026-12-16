@@ -1,27 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Estado } from "@/db/schema";
 import type { ResultadoAccion } from "@/lib/errors";
+import { ERROR_RED, formatearPesos } from "../formato";
 import {
   cancelarAction,
   entregarAction,
   marcarListoAction,
 } from "./actions";
 
-const ERROR_RED = "No se pudo confirmar; revisá el historial antes de reintentar";
-const formatoPesos = new Intl.NumberFormat("es-AR");
-
-function formatearPesos(monto: number): string {
-  return `$${formatoPesos.format(monto)}`;
-}
-
 type Props = {
   pedidoId: number;
   estado: Estado;
   saldo: number;
   tienePagosVigentes: boolean;
+  avisoHref: string | null;
 };
 
 export function ControlesEstado({
@@ -29,6 +25,7 @@ export function ControlesEstado({
   estado,
   saldo,
   tienePagosVigentes,
+  avisoHref,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -45,16 +42,14 @@ export function ControlesEstado({
     setError(null);
   }, [estado, saldo, tienePagosVigentes]);
 
-  const puedeMarcarListo = estado === "recibido";
-  const puedeEntregar = estado === "listo";
-  const puedeCancelar = estado === "recibido" || estado === "listo";
-  const tieneSaldoPendiente = saldo > 0;
-
-  if (!puedeMarcarListo && !puedeEntregar && !puedeCancelar) {
-    return null;
-  }
+  const tieneSaldo = saldo > 0;
+  const puedeCancelar =
+    (estado === "recibido" || estado === "listo") && !tienePagosVigentes;
+  const cobrarHref = `/pedidos/${pedidoId}/cobrar`;
+  const pagosHref = `/pedidos/${pedidoId}/pagos`;
 
   function ejecutar(accion: (id: number) => Promise<ResultadoAccion>) {
+    conservarErrorEnRefreshRef.current = false;
     setError(null);
     startTransition(async () => {
       try {
@@ -77,58 +72,113 @@ export function ControlesEstado({
   }
 
   return (
-    <div className="space-y-3">
-      {puedeMarcarListo ? (
-        <button
-          type="button"
-          disabled={isPending}
-          onClick={() => ejecutar(marcarListoAction)}
-          className="w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+    <div className="space-y-4">
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-base font-medium text-red-900"
         >
-          {isPending ? "Actualizando..." : "Marcar listo"}
-        </button>
+          {error}
+        </p>
       ) : null}
 
-      {puedeEntregar ? (
-        <div className="space-y-1.5">
-          <button
-            type="button"
-            disabled={isPending || tieneSaldoPendiente}
-            aria-describedby={
-              tieneSaldoPendiente ? "motivo-entregar-deshabilitado" : undefined
-            }
-            onClick={() => ejecutar(entregarAction)}
-            className="w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-500"
-          >
-            {isPending ? "Actualizando..." : "Entregar"}
-          </button>
-          {tieneSaldoPendiente ? (
-            <p
-              id="motivo-entregar-deshabilitado"
-              className="text-xs text-amber-800"
+      <div className="space-y-3">
+        {estado === "recibido" ? (
+          <>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => ejecutar(marcarListoAction)}
+              className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white shadow-sm transition-[transform,background-color] duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
             >
-              No se puede entregar porque falta cobrar {formatearPesos(saldo)}.
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+              {isPending ? "Actualizando..." : "Ya está lista"}
+            </button>
+            {tieneSaldo ? (
+              <Link
+                href={cobrarHref}
+                className="flex min-h-[48px] w-full items-center justify-center rounded-2xl border border-sky-200 bg-sky-50/70 px-5 py-3 text-base font-semibold text-sky-900 transition-[transform,background-color] duration-150 ease-out hover:bg-sky-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 motion-reduce:transition-none motion-reduce:active:scale-100"
+              >
+                Cobrar
+              </Link>
+            ) : null}
+          </>
+        ) : null}
 
-      {puedeCancelar ? (
-        confirmandoCancelar && !tienePagosVigentes ? (
+        {estado === "listo" ? (
+          <>
+            {tieneSaldo ? (
+              <Link
+                href={cobrarHref}
+                className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white tabular-nums shadow-sm transition-[transform,background-color] duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 motion-reduce:transition-none motion-reduce:active:scale-100"
+              >
+                Cobrar {formatearPesos(saldo)}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => ejecutar(entregarAction)}
+                className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white shadow-sm transition-[transform,background-color] duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
+              >
+                {isPending ? "Entregando..." : "Entregar"}
+              </button>
+            )}
+
+            {avisoHref ? (
+              <a
+                href={avisoHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-base font-semibold text-emerald-900 transition-[transform,background-color] duration-150 ease-out hover:bg-emerald-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 motion-reduce:transition-none motion-reduce:active:scale-100"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  className="h-5 w-5 shrink-0 text-emerald-700"
+                  stroke="currentColor"
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M10 2.5a7.5 7.5 0 0 0-6.5 11.24L2.5 17.5l3.9-.98A7.5 7.5 0 1 0 10 2.5Z" />
+                </svg>
+                <span>Avisarle que está lista</span>
+              </a>
+            ) : (
+              <p className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-center text-sm text-neutral-600">
+                No se le puede avisar: el cliente no dejó teléfono
+              </p>
+            )}
+          </>
+        ) : null}
+
+        {estado === "entregado" && tieneSaldo ? (
+          <Link
+            href={cobrarHref}
+            className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white tabular-nums shadow-sm transition-[transform,background-color] duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 motion-reduce:transition-none motion-reduce:active:scale-100"
+          >
+            Cobrar {formatearPesos(saldo)}
+          </Link>
+        ) : null}
+      </div>
+
+      <div className="border-t border-neutral-200 pt-4">
+        {puedeCancelar && confirmandoCancelar ? (
           <div
             role="region"
             aria-label="Confirmar cancelación"
-            className="space-y-2.5 rounded-lg border border-red-200 bg-red-50 p-3"
+            className="space-y-3 rounded-2xl border border-red-200 bg-red-50 p-4"
           >
-            <p className="text-sm text-red-900">
+            <p className="text-base font-medium text-red-900">
               ¿Seguro que querés cancelar este pedido?
             </p>
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 disabled={isPending}
                 onClick={() => ejecutar(cancelarAction)}
-                className="flex-1 rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex min-h-[48px] items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-base font-semibold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-red-700 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
               >
                 {isPending ? "Cancelando..." : "Sí, cancelar"}
               </button>
@@ -136,48 +186,36 @@ export function ControlesEstado({
                 type="button"
                 disabled={isPending}
                 onClick={() => setConfirmandoCancelar(false)}
-                className="flex-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex min-h-[48px] items-center justify-center rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-base font-semibold text-neutral-800 transition-[transform,background-color] duration-150 ease-out hover:bg-neutral-50 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
               >
                 No, volver
               </button>
             </div>
           </div>
         ) : (
-          <div className="space-y-1.5">
-            <button
-              type="button"
-              disabled={isPending || tienePagosVigentes}
-              aria-describedby={
-                tienePagosVigentes ? "motivo-cancelar-deshabilitado" : undefined
-              }
-              onClick={() => {
-                setError(null);
-                setConfirmandoCancelar(true);
-              }}
-              className="w-full rounded-lg border border-red-300 bg-white px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-500"
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link
+              href={pagosHref}
+              className="inline-flex min-h-[44px] items-center rounded-xl px-2 text-base font-medium text-sky-700 underline decoration-sky-700/40 underline-offset-4 transition-colors duration-150 hover:text-sky-900 hover:decoration-sky-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
             >
-              Cancelar
-            </button>
-            {tienePagosVigentes ? (
-              <p
-                id="motivo-cancelar-deshabilitado"
-                className="text-xs text-amber-800"
+              Ver pagos
+            </Link>
+
+            {puedeCancelar ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setConfirmandoCancelar(true);
+                }}
+                className="inline-flex min-h-[44px] items-center rounded-xl px-2 text-base font-medium text-red-700 underline decoration-red-700/40 underline-offset-4 transition-colors duration-150 hover:text-red-900 hover:decoration-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               >
-                No se puede cancelar porque tiene pagos vigentes.
-              </p>
+                Cancelar pedido
+              </button>
             ) : null}
           </div>
-        )
-      ) : null}
-
-      {error ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-        >
-          {error}
-        </p>
-      ) : null}
+        )}
+      </div>
     </div>
   );
 }

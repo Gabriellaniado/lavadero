@@ -7,8 +7,10 @@ export default async function NuevoPedidoPage() {
   await requireLavaderoId();
 
   return (
-    <section className="space-y-4">
-      <h1 className="text-xl font-semibold">Nuevo pedido</h1>
+    <section className="space-y-5">
+      <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+        Nuevo pedido
+      </h1>
       <FormularioNuevoPedido />
     </section>
   );

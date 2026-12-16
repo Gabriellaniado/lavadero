@@ -1,61 +1,41 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { assertE2e, e2eDatabaseUrl } from "./env";
+import { e2eDatabaseUrl } from "./env";
+import {
+  boton,
+  cancelarPedido,
+  cargarPedido,
+  elegir,
+  entrar,
+  esperarPaso,
+  esperarTachado,
+  falta,
+  filaDePago,
+  ir,
+  limpiarBase,
+  link,
+  pagar,
+  texto,
+  volver,
+} from "./helpers";
 
 const sql = postgres(e2eDatabaseUrl, { max: 1 });
 
 test.beforeEach(async () => {
-  const [fila] = await sql<{ nombre: string }[]>`select current_database() as nombre`;
-  assertE2e(fila?.nombre ?? "");
-  await sql`TRUNCATE pagos, pedidos, clientes RESTART IDENTITY`;
+  await limpiarBase(sql);
 });
 
 test.afterAll(async () => {
   await sql.end();
 });
 
-const estado = (page: Page) => page.getByRole("region", { name: "Estado", exact: true });
-const pagos = (page: Page) => page.getByRole("region", { name: "Pagos", exact: true });
-
-// Los controles son client components: antes de interactuar hay que esperar la hidratación.
-async function ir(page: Page, ruta: string): Promise<void> {
-  await page.goto(ruta);
-  await page.waitForLoadState("networkidle");
-}
-
-async function entrar(page: Page): Promise<void> {
-  await ir(page, "/login");
-  await page.getByLabel("Usuario").fill("demo");
-  await page.getByLabel("Contraseña").fill("demo");
-  await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/pedidos$/);
-  await page.waitForLoadState("networkidle");
-}
-
-async function cargarPedido(page: Page): Promise<void> {
-  await ir(page, "/pedidos/nuevo");
-  await page.getByLabel("Teléfono").fill("011 15-2345-6789");
-  await page.getByLabel("Nombre", { exact: true }).fill("Ana Pérez");
-  await page.getByLabel("Total ($)").fill("8.000");
-  await page.getByRole("button", { name: "Guardar pedido" }).click();
-  await expect(page).toHaveURL(/\/pedidos\/1$/);
-  await expect(page.getByRole("heading", { name: "Pedido #1" })).toBeVisible();
-  await expect(page.getByText("Total: $8.000")).toBeVisible();
-  await page.waitForLoadState("networkidle");
-}
-
-async function pagar(page: Page, monto: string, medio: string, enHistorial: string): Promise<void> {
-  await pagos(page).getByLabel("Monto ($)").fill(monto);
-  await pagos(page).getByLabel("Medio de pago").selectOption({ label: medio });
-  await pagos(page).getByRole("button", { name: "Registrar pago" }).click();
-  await expect(pagos(page).getByRole("listitem").filter({ hasText: enHistorial })).toBeVisible();
-}
-
 async function verCaja(
   page: Page,
   esperado: { efectivo: string; transferencia: string; mercadoPago: string; tarjeta: string; cobrado: string },
 ): Promise<void> {
   await ir(page, "/caja");
+  await expect(texto(page, "Falta cobrar")).toBeVisible();
+  await expect(page.getByText("Por cobrar")).toHaveCount(0);
   const medios: [string, string][] = [
     ["Efectivo", esperado.efectivo],
     ["Transferencia", esperado.transferencia],
@@ -63,13 +43,11 @@ async function verCaja(
     ["Tarjeta", esperado.tarjeta],
   ];
   for (const [etiqueta, monto] of medios) {
-    const fila = page
-      .locator("dl > div")
-      .filter({ has: page.getByText(etiqueta, { exact: true }) });
+    const fila = page.locator("dl > div").filter({ has: page.getByText(etiqueta, { exact: true }) });
     await expect(fila.locator("dd")).toHaveText(monto);
   }
   await expect(
-    page.getByText("Cobrado", { exact: true }).locator("..").getByText(esperado.cobrado, { exact: true }),
+    texto(page, "Cobrado").locator("..").getByText(esperado.cobrado, { exact: true }),
   ).toBeVisible();
 }
 
@@ -80,29 +58,34 @@ test.describe("pedidos y cobros", () => {
   });
 
   test("pedido, seña, aviso por WhatsApp, saldo, entrega y caja por medio", async ({ page }) => {
-    await expect(estado(page).getByText("Recibido", { exact: true })).toBeVisible();
+    await esperarPaso(page, "Llegó");
+    const aviso = link(page, "Avisarle que está lista");
+    await expect(aviso).toHaveCount(0);
 
-    await pagar(page, "3.000", "Efectivo", "$3.000 · Efectivo");
-    await expect(pagos(page).getByText("$5.000", { exact: true })).toBeVisible();
+    await pagar(page, "3.000", "Efectivo");
+    await falta(page, "$5.000");
 
-    await estado(page).getByRole("button", { name: "Marcar listo", exact: true }).click();
-    await expect(estado(page).getByText("Listo", { exact: true })).toBeVisible();
+    await boton(page, "Ya está lista").click();
+    await esperarPaso(page, "Lista");
 
     // Antes de entregar: el aviso sólo se muestra con el pedido listo.
-    await expect(page.getByRole("link", { name: "Avisar por WhatsApp" })).toHaveAttribute(
-      "href",
-      /^https:\/\/wa\.me\/5491123456789(\?|$)/,
-    );
-    const entregar = estado(page).getByRole("button", { name: "Entregar", exact: true });
-    await expect(entregar).toBeDisabled();
-    await expect(estado(page).getByText(/No se puede entregar porque falta cobrar/)).toBeVisible();
+    await expect(aviso).toHaveAttribute("href", /^https:\/\/wa\.me\/5491123456789(\?|$)/);
+    await expect(aviso).toHaveAttribute("target", "_blank");
+    await expect(boton(page, "Entregar")).toHaveCount(0);
 
-    await pagar(page, "5.000", "Mercado Pago", "$5.000 · Mercado Pago");
-    await expect(pagos(page).getByText("Pedido saldado.")).toBeVisible();
+    await link(page, "Cobrar $5.000").click();
+    await expect(page).toHaveURL(/\/pedidos\/1\/cobrar$/);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("radio", { name: /Pagó todo/ })).toBeChecked();
+    await expect(page.getByRole("radio", { name: /Efectivo/ })).toBeChecked();
+    await elegir(page, "Mercado Pago");
+    await boton(page, "Guardar pago").click();
+    await expect(page).toHaveURL(/\/pedidos\/1$/);
+    await expect(texto(page, "Está pago")).toBeVisible();
 
-    await expect(entregar).toBeEnabled();
-    await entregar.click();
-    await expect(estado(page).getByText("Entregado", { exact: true })).toBeVisible();
+    await boton(page, "Entregar").click();
+    await esperarPaso(page, "Se fue");
+    await expect(aviso).toHaveCount(0);
 
     await verCaja(page, {
       efectivo: "$3.000",
@@ -114,8 +97,8 @@ test.describe("pedidos y cobros", () => {
   });
 
   test("anular un pago lo saca de la caja", async ({ page }) => {
-    await pagar(page, "3.000", "Efectivo", "$3.000 · Efectivo");
-    await pagar(page, "2.000", "Transferencia", "$2.000 · Transferencia");
+    await pagar(page, "3.000", "Efectivo");
+    await pagar(page, "2.000", "Transferencia");
     await verCaja(page, {
       efectivo: "$3.000",
       transferencia: "$2.000",
@@ -125,18 +108,19 @@ test.describe("pedidos y cobros", () => {
     });
 
     await ir(page, "/pedidos/1");
-    const fila = pagos(page).getByRole("listitem").filter({ hasText: "$3.000 · Efectivo" });
+    await link(page, "Ver pagos").click();
+    await expect(page).toHaveURL(/\/pedidos\/1\/pagos$/);
+    await page.waitForLoadState("networkidle");
+    const fila = filaDePago(page, "$3.000 · Efectivo");
 
     // "Cancelar" cierra la confirmación sin anular.
     await fila.getByRole("button", { name: "Anular", exact: true }).click();
     await fila.getByRole("button", { name: "Cancelar", exact: true }).click();
     await expect(fila.getByRole("button", { name: "Anular", exact: true })).toBeVisible();
-    await expect(fila.getByText(/Anulado el/)).toHaveCount(0);
 
     await fila.getByRole("button", { name: "Anular", exact: true }).click();
     await fila.getByRole("button", { name: "Confirmar", exact: true }).click();
-    await expect(fila.getByText(/Anulado el/)).toBeVisible();
-    await expect(fila.getByRole("button", { name: "Anular", exact: true })).toHaveCount(0);
+    await esperarTachado(fila, "$3.000 · Efectivo");
 
     await verCaja(page, {
       efectivo: "$0",
@@ -148,24 +132,41 @@ test.describe("pedidos y cobros", () => {
   });
 
   test("un pedido sin pagos se puede cancelar", async ({ page }) => {
-    await expect(pagos(page).getByText("Todavía no hay pagos registrados.")).toBeVisible();
+    await link(page, "Ver pagos").click();
+    await expect(page).toHaveURL(/\/pedidos\/1\/pagos$/);
+    await expect(texto(page, "Todavía no pagó nada.")).toBeVisible();
+    await volver(page);
 
     // "No, volver" no cancela nada.
-    await estado(page).getByRole("button", { name: "Cancelar", exact: true }).click();
-    await estado(page).getByRole("button", { name: "No, volver", exact: true }).click();
-    await expect(estado(page).getByText("Recibido", { exact: true })).toBeVisible();
+    await cancelarPedido(page).click();
+    await boton(page, "No, volver").click();
+    await expect(boton(page, "Sí, cancelar")).toHaveCount(0);
+    await esperarPaso(page, "Llegó");
 
-    await estado(page).getByRole("button", { name: "Cancelar", exact: true }).click();
-    await estado(page).getByRole("button", { name: "Sí, cancelar", exact: true }).click();
-    await expect(estado(page).getByText("Cancelado", { exact: true })).toBeVisible();
-    await expect(
-      pagos(page).getByText("El pedido está cancelado; no se pueden registrar pagos."),
-    ).toBeVisible();
+    await cancelarPedido(page).click();
+    await boton(page, "Sí, cancelar").click();
+    await expect(texto(page, "Este pedido se canceló")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Pasos", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Cobrar/ })).toHaveCount(0);
+
+    // No se le pueden registrar pagos: la pantalla de cobro devuelve al pedido.
+    await page.goto("/pedidos/1/cobrar");
+    await expect(page).toHaveURL(/\/pedidos\/1$/);
   });
 });
 
 test.describe("sesión", () => {
-  for (const ruta of ["/", "/pedidos", "/pedidos/nuevo", "/pedidos/1", "/caja"]) {
+  const rutas = [
+    "/",
+    "/pedidos",
+    "/pedidos/nuevo",
+    "/pedidos/1",
+    "/pedidos/1/guardado",
+    "/pedidos/1/cobrar",
+    "/pedidos/1/pagos",
+    "/caja",
+  ];
+  for (const ruta of rutas) {
     test(`sin sesión, ${ruta} redirige a /login`, async ({ page }) => {
       await page.goto(ruta);
       await expect(page).toHaveURL(/\/login$/);
@@ -175,7 +176,7 @@ test.describe("sesión", () => {
 
   test("Salir cierra la sesión", async ({ page }) => {
     await entrar(page);
-    await page.getByRole("button", { name: "Salir" }).click();
+    await boton(page, "Salir").click();
     await expect(page).toHaveURL(/\/login$/);
 
     for (const ruta of ["/pedidos", "/caja"]) {
