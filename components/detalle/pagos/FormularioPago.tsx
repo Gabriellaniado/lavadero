@@ -27,11 +27,11 @@ export function FormularioPago({
     event.preventDefault();
     setError(null);
 
-    const parsed = montoTexto.trim() === "" ? 0 : Number(montoTexto);
-    const monto = Number.isFinite(parsed) ? parsed : 0;
-
     startTransition(async () => {
-      const resultado = await registrarPagoAction(pedidoId, { monto, medio });
+      const resultado = await registrarPagoAction(pedidoId, {
+        monto: montoTexto,
+        medio,
+      });
       if (!resultado.ok) {
         setError(resultado.mensaje);
         return;
@@ -53,10 +53,8 @@ export function FormularioPago({
           <input
             id="pago-monto"
             name="monto"
-            type="number"
+            type="text"
             inputMode="numeric"
-            min={1}
-            step={1}
             required
             value={montoTexto}
             onChange={(e) => setMontoTexto(e.target.value)}

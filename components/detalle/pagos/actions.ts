@@ -7,14 +7,26 @@ import { ErrorDominio, type ResultadoAccion } from "@/lib/errors";
 import { anularPago, registrarPago } from "@/lib/pagos";
 import { requireLavaderoId } from "@/lib/session";
 
+function parsearMonto(texto: string): number {
+  const recortado = texto.trim();
+  if (!/^\d+$/.test(recortado) && !/^\d{1,3}(\.\d{3})+$/.test(recortado)) {
+    return Number.NaN;
+  }
+  return Number(recortado.replace(/\./g, ""));
+}
+
 export async function registrarPagoAction(
   pedidoId: number,
-  datos: { monto: number; medio: Medio },
+  datos: { monto: string; medio: Medio },
 ): Promise<ResultadoAccion> {
   const lavaderoId = await requireLavaderoId();
+  const monto = parsearMonto(datos.monto);
 
   try {
-    await registrarPago(getDb(), lavaderoId, pedidoId, datos);
+    await registrarPago(getDb(), lavaderoId, pedidoId, {
+      monto,
+      medio: datos.medio,
+    });
   } catch (error) {
     if (error instanceof ErrorDominio) {
       return { ok: false, codigo: error.codigo, mensaje: error.message };
