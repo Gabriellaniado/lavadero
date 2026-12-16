@@ -31,15 +31,14 @@ test.afterAll(async () => {
 
 async function verCaja(
   page: Page,
-  esperado: { efectivo: string; transferencia: string; mercadoPago: string; tarjeta: string; cobrado: string },
+  esperado: { efectivo: string; transferencia: string; tarjeta: string; cobrado: string },
 ): Promise<void> {
   await ir(page, "/caja");
   await expect(texto(page, "Falta cobrar")).toBeVisible();
   await expect(page.getByText("Por cobrar")).toHaveCount(0);
   const medios: [string, string][] = [
     ["Efectivo", esperado.efectivo],
-    ["Transferencia", esperado.transferencia],
-    ["Mercado Pago", esperado.mercadoPago],
+    ["Transferencia / Mercado Pago", esperado.transferencia],
     ["Tarjeta", esperado.tarjeta],
   ];
   for (const [etiqueta, monto] of medios) {
@@ -78,7 +77,7 @@ test.describe("pedidos y cobros", () => {
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("radio", { name: /Pagó todo/ })).toBeChecked();
     await expect(page.getByRole("radio", { name: /Efectivo/ })).toBeChecked();
-    await elegir(page, "Mercado Pago");
+    await elegir(page, "Transferencia / Mercado Pago");
     await boton(page, "Guardar pago").click();
     await expect(page).toHaveURL(/\/pedidos\/1$/);
     await expect(texto(page, "Está pago")).toBeVisible();
@@ -89,8 +88,7 @@ test.describe("pedidos y cobros", () => {
 
     await verCaja(page, {
       efectivo: "$3.000",
-      transferencia: "$0",
-      mercadoPago: "$5.000",
+      transferencia: "$5.000",
       tarjeta: "$0",
       cobrado: "$8.000",
     });
@@ -98,11 +96,10 @@ test.describe("pedidos y cobros", () => {
 
   test("anular un pago lo saca de la caja", async ({ page }) => {
     await pagar(page, "3.000", "Efectivo");
-    await pagar(page, "2.000", "Transferencia");
+    await pagar(page, "2.000", "Transferencia / Mercado Pago");
     await verCaja(page, {
       efectivo: "$3.000",
       transferencia: "$2.000",
-      mercadoPago: "$0",
       tarjeta: "$0",
       cobrado: "$5.000",
     });
@@ -125,7 +122,6 @@ test.describe("pedidos y cobros", () => {
     await verCaja(page, {
       efectivo: "$0",
       transferencia: "$2.000",
-      mercadoPago: "$0",
       tarjeta: "$0",
       cobrado: "$2.000",
     });

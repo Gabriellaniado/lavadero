@@ -50,9 +50,19 @@ describe("FormularioPago", () => {
     expect(router.replace).toHaveBeenCalledWith("/pedidos/4");
   });
 
+  it("muestra tres medios de pago: Efectivo, Transferencia / Mercado Pago y Tarjeta", () => {
+    montar();
+    const medios = screen
+      .getAllByRole<HTMLInputElement>("radio")
+      .filter((r) => r.name === "medio");
+    expect(medios.map((r) => r.value)).toEqual(["efectivo", "transferencia", "tarjeta"]);
+    expect(radio("Efectivo")).toBeTruthy();
+    expect(radio("Transferencia / Mercado Pago")).toBeTruthy();
+    expect(radio("Tarjeta")).toBeTruthy();
+  });
+
   it.each([
-    ["Transferencia", "transferencia"],
-    ["Mercado Pago", "mercado_pago"],
+    ["Transferencia / Mercado Pago", "transferencia"],
     ["Tarjeta", "tarjeta"],
   ])("envía el medio %s", async (etiqueta, medio) => {
     montar();

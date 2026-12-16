@@ -33,9 +33,9 @@ test.describe("H09 pedido guardado", () => {
     await expect(texto(page, "Escribí en la bolsa:")).toBeVisible();
     await expect(page.getByTestId("numero-bolsa")).toHaveText(/^\s*1\s*$/);
     await expect(link(page, "Ver el pedido")).toHaveAttribute("href", "/pedidos/2");
-    await expect(link(page, "Cargar otro")).toHaveAttribute("href", "/pedidos/nuevo");
+    await expect(link(page, "Ir al inicio")).toHaveAttribute("href", "/pedidos");
     await altoMinimo(link(page, "Ver el pedido"));
-    await altoMinimo(link(page, "Cargar otro"));
+    await altoMinimo(link(page, "Ir al inicio"));
   });
 
 });

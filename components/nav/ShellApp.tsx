@@ -59,15 +59,18 @@ export function ShellApp({ botonSalir, children }: Props) {
         <div className="grid grid-cols-3 gap-1 px-2 py-1.5">
           {ITEMS.map((item) => {
             const activo = esItemActivo(pathname, item.href);
+            const esNuevo = item.href === "/pedidos/nuevo";
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={activo ? "page" : undefined}
                 className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-sm font-semibold transition-colors duration-150 ease-out active:scale-[0.97] ${
-                  activo
-                    ? "bg-sky-50 text-sky-700"
-                    : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900"
+                  esNuevo
+                    ? "bg-sky-700 text-white hover:bg-sky-800"
+                    : activo
+                      ? "bg-sky-50 text-sky-700"
+                      : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900"
                 }`}
               >
                 <span aria-hidden="true" className="text-xl leading-none">

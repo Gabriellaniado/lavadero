@@ -67,10 +67,10 @@ export default async function PedidoGuardadoPage({
           Ver el pedido
         </Link>
         <Link
-          href="/pedidos/nuevo"
+          href="/pedidos"
           className="flex min-h-[54px] w-full items-center justify-center rounded-2xl border border-neutral-300 bg-white px-5 py-3.5 text-lg font-semibold text-neutral-800 transition-colors duration-150 ease-out hover:bg-neutral-50 active:scale-[0.98]"
         >
-          Cargar otro
+          Ir al inicio
         </Link>
       </div>
     </section>

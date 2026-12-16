@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -236,7 +238,8 @@ describe("guardado", () => {
     render(await GuardadoPage(props("5")));
     expect(screen.getByTestId("numero-bolsa").textContent).toBe("12");
     expect(screen.getByRole("link", { name: "Ver el pedido" }).getAttribute("href")).toBe("/pedidos/5");
-    expect(screen.getByRole("link", { name: "Cargar otro" }).getAttribute("href")).toBe("/pedidos/nuevo");
+    expect(screen.getByRole("link", { name: "Ir al inicio" }).getAttribute("href")).toBe("/pedidos");
+    expect(screen.queryByRole("link", { name: "Cargar otro" })).toBeNull();
   });
 });
 
@@ -274,6 +277,12 @@ describe("lista de pedidos", () => {
     await abrir({});
     expect(recibio("buscador")).toEqual({ valorInicial: "" });
   });
+
+  it("muestra un botón + Nuevo arriba que lleva a /pedidos/nuevo", async () => {
+    await abrir({});
+    screen.getByRole("heading", { name: "Pedidos" });
+    expect(screen.getByRole("link", { name: "+ Nuevo" }).getAttribute("href")).toBe("/pedidos/nuevo");
+  });
 });
 
 describe("caja", () => {
@@ -308,12 +317,20 @@ describe("caja", () => {
     expect(recibio("selector")).toEqual({ fecha: "2026-12-01", hoy: "2026-12-16" });
   });
 
-  it("muestra cobrado, falta cobrar y el detalle por medio", async () => {
+  it("muestra cobrado, falta cobrar y el detalle por medio (sumando transferencia y mercado pago)", async () => {
     const { container } = await abrir({});
     expect(container.textContent).toContain("Cobrado$6.000");
     expect(container.textContent).toContain("Falta cobrar$4.500");
-    expect(screen.getAllByRole("term").map((t) => t.textContent)).toEqual(["Efectivo", "Transferencia", "Mercado Pago", "Tarjeta"]);
-    expect(screen.getAllByRole("definition").map((t) => t.textContent)).toEqual(["$1.000", "$2.000", "$3.000", "$0"]);
+    expect(screen.getAllByRole("term").map((t) => t.textContent)).toEqual([
+      "Efectivo",
+      "Transferencia / Mercado Pago",
+      "Tarjeta",
+    ]);
+    expect(screen.getAllByRole("definition").map((t) => t.textContent)).toEqual([
+      "$1.000",
+      "$5.000",
+      "$0",
+    ]);
   });
 
   it("fecha inválida: muestra el error de dominio y ningún total", async () => {
@@ -356,5 +373,13 @@ describe("resto de app/", () => {
   it("el manifest abre la app en /pedidos como standalone", () => {
     expect(manifest()).toMatchObject({ start_url: "/pedidos", display: "standalone" });
     expect(manifest().icons?.map((i) => i.sizes)).toEqual(["192x192", "512x512"]);
+  });
+
+  it("globals.css da cursor pointer a los botones habilitados y no a los deshabilitados", () => {
+    const css = readFileSync(path.resolve(process.cwd(), "app/globals.css"), "utf8");
+    expect(css).toMatch(/button[\s\S]*cursor\s*:\s*pointer/);
+    expect(css).toMatch(
+      /button\s*(?::not\(:disabled\)|:enabled)|button:disabled[\s\S]*cursor\s*:\s*(?:default|not-allowed|auto)/,
+    );
   });
 });
