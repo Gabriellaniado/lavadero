@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 192 192">
+  <defs>
+    <clipPath id="drum">
+      <circle cx="96" cy="112" r="28" />
+    </clipPath>
+  </defs>
+  <rect width="192" height="192" rx="40" fill="#171717" />
+  <rect x="36" y="28" width="120" height="136" rx="16" fill="#fafafa" />
+  <line x1="36" y1="60" x2="156" y2="60" stroke="#d4d4d4" stroke-width="4" />
+  <rect x="48" y="38" width="32" height="12" rx="4" fill="#a3a3a3" />
+  <circle cx="122" cy="44" r="6" fill="#171717" />
+  <circle cx="140" cy="44" r="4" fill="#0ea5e9" />
+  <circle cx="96" cy="112" r="38" fill="#e5e5e5" stroke="#171717" stroke-width="6" />
+  <circle cx="96" cy="112" r="28" fill="#e0f2fe" />
+  <path d="M64 114 Q80 104 96 114 T128 114 L128 144 L64 144 Z" fill="#0284c7" clip-path="url(#drum)" />
+  <circle cx="84" cy="100" r="3.5" fill="#ffffff" />
+  <circle cx="106" cy="96" r="2.5" fill="#ffffff" />
+</svg>
