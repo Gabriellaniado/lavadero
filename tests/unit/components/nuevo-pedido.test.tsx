@@ -204,6 +204,12 @@ describe("búsqueda de cliente por teléfono", () => {
 });
 
 describe("guardar", () => {
+  it("muestra los campos en orden: Nombre, Teléfono, Total", () => {
+    const { container } = render(<FormularioNuevoPedido />);
+    const campos = Array.from(container.querySelectorAll("input")).map((i) => i.name);
+    expect(campos).toEqual(["nombre", "telefono", "total"]);
+  });
+
   const completar = () => {
     escribir(tel(), "1123456789");
     escribir(campo("Nombre"), "Carla");

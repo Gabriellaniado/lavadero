@@ -55,10 +55,10 @@ describe("qué botón aparece (tabla de H10)", () => {
   it.each<[string, Partial<Props>, string[]]>([
     ["recibido con saldo", { estado: "recibido", saldo: 5000 }, ["botón:Ya está lista", "link:Cobrar"]],
     ["recibido sin saldo", { estado: "recibido", saldo: 0 }, ["botón:Ya está lista"]],
-    ["listo con saldo y teléfono", { estado: "listo", saldo: 5000, avisoHref: WA }, ["link:Cobrar $5.000", "link:Avisarle que está lista"]],
+    ["listo con saldo y teléfono", { estado: "listo", saldo: 5000, avisoHref: WA }, ["link:Avisarle que está lista", "link:Cobrar $5.000"]],
     ["listo sin saldo y con teléfono", { estado: "listo", saldo: 0, avisoHref: WA }, ["botón:Entregar", "link:Avisarle que está lista"]],
-    ["entregado con saldo", { estado: "entregado", saldo: 1200 }, ["link:Cobrar $1.200"]],
-    ["entregado sin saldo", { estado: "entregado", saldo: 0 }, []],
+    ["entregado con saldo", { estado: "entregado", saldo: 1200 }, ["link:Cobrar $1.200", "link:Volver al inicio"]],
+    ["entregado sin saldo", { estado: "entregado", saldo: 0 }, ["link:Volver al inicio"]],
     ["cancelado", { estado: "cancelado", saldo: 5000 }, []],
   ])("%s", (_caso, p, esperado) => {
     montar(p);
@@ -84,12 +84,24 @@ describe("qué botón aparece (tabla de H10)", () => {
     expect(screen.getByRole("link", { name: "Cobrar $5.000" }).getAttribute("href")).toBe("/pedidos/7/cobrar");
   });
 
-  it("el aviso abre WhatsApp en pestaña nueva", () => {
+  it("el aviso abre WhatsApp en pestaña nueva y lleva un SVG inline aria-hidden", () => {
     montar({ estado: "listo", avisoHref: WA });
     const link = screen.getByRole("link", { name: "Avisarle que está lista" });
     expect(link.getAttribute("href")).toBe(WA);
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    const svg = link.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("en entregado Volver al inicio lleva a /pedidos y queda arriba de Ver pagos", () => {
+    montar({ estado: "entregado", saldo: 0 });
+    const volver = screen.getByRole("link", { name: "Volver al inicio" });
+    const verPagos = screen.getByRole("link", { name: "Ver pagos" });
+    expect(volver.getAttribute("href")).toBe("/pedidos");
+    expect(verPagos.getAttribute("href")).toBe("/pedidos/7/pagos");
+    expect(volver.compareDocumentPosition(verPagos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it.each(["recibido", "listo", "entregado", "cancelado"] as const)("Ver pagos está siempre (%s)", (estado) => {

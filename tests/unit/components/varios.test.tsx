@@ -90,6 +90,16 @@ describe("ShellApp", () => {
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/pedidos", "/pedidos/nuevo", "/caja"]);
   });
 
+  it.each(["/pedidos", "/pedidos/nuevo", "/caja"])(
+    "en %s el botón Nuevo del menú es siempre azul con texto blanco",
+    (path) => {
+      montar(path);
+      const nuevo = screen.getByRole("link", { name: /Nuevo/ });
+      expect(nuevo.className).toContain("bg-sky-700");
+      expect(nuevo.className).toContain("text-white");
+    },
+  );
+
   it("el layout de la app monta el shell con el botón Salir", () => {
     ruta.actual = "/pedidos";
     render(<AppLayout>hijo</AppLayout>);
@@ -300,12 +310,20 @@ describe("SeccionPagos", () => {
     expect(item.textContent).not.toContain("Anulado el");
   });
 
+  it.each(["transferencia", "mercado_pago"] as const)(
+    "un pago con medio %s se muestra como Transferencia / Mercado Pago",
+    async (medio) => {
+      render(await SeccionPagos({ pedidoId: 5, pagos: [pago({ medio })] }));
+      expect(screen.getByRole("listitem").textContent).toContain("$3.000 · Transferencia / Mercado Pago");
+    },
+  );
+
   it("un pago anulado va tachado, con su fecha de anulación y sin botón", async () => {
     render(await SeccionPagos({
       pedidoId: 5,
       pagos: [pago({ medio: "mercado_pago", anuladoAt: new Date("2026-12-17T01:05:00Z") })],
     }));
-    expect(screen.getByText(/Mercado Pago/).className).toContain("line-through");
+    expect(screen.getByText(/Transferencia \/ Mercado Pago/).className).toContain("line-through");
     expect(screen.getByRole("listitem").textContent).toMatch(/Anulado el 16\/12\/2026.*22:05/);
     expect(screen.queryByRole("button")).toBeNull();
   });
