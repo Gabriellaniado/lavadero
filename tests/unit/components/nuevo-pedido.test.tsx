@@ -118,6 +118,28 @@ describe("búsqueda de cliente por teléfono", () => {
     expect(campo("Nombre").value).toBe("Ana");
   });
 
+  it("limpia el nombre autocompletado al cambiar a un teléfono desconocido", async () => {
+    vi.mocked(buscarClienteAction).mockResolvedValueOnce(ANA).mockResolvedValueOnce(null);
+    render(<FormularioNuevoPedido />);
+    await buscarConBlur("1123456789");
+    expect(campo("Nombre").value).toBe("Ana");
+    await buscarConBlur("1198765432");
+    expect(screen.queryByText(/Cliente encontrado/)).toBeNull();
+    expect(campo("Nombre").value).toBe("");
+  });
+
+  it.each([
+    ["escrito a mano", false],
+    ["editado a mano después de autocompletarse", true],
+  ])("con un teléfono desconocido no borra un nombre %s", async (_caso, autocompletarAntes) => {
+    if (autocompletarAntes) vi.mocked(buscarClienteAction).mockResolvedValueOnce(ANA);
+    render(<FormularioNuevoPedido />);
+    if (autocompletarAntes) await buscarConBlur("1123456789");
+    escribir(campo("Nombre"), "Carla");
+    await buscarConBlur("1198765432");
+    expect(campo("Nombre").value).toBe("Carla");
+  });
+
   it("acortar el teléfono quita el cliente encontrado", async () => {
     vi.mocked(buscarClienteAction).mockResolvedValue(ANA);
     render(<FormularioNuevoPedido />);
