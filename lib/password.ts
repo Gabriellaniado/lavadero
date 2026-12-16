@@ -18,9 +18,12 @@ export async function verificarPassword(
   if (partes.length !== 2) return false;
   const [salt, keyHex] = partes;
   if (!salt || !keyHex) return false;
+  if (keyHex.length !== KEY_LENGTH * 2 || !/^[0-9a-f]+$/i.test(keyHex)) {
+    return false;
+  }
 
   const keyBuf = Buffer.from(keyHex, "hex");
-  const derived = (await scryptAsync(password, salt, keyBuf.length)) as Buffer;
+  const derived = (await scryptAsync(password, salt, KEY_LENGTH)) as Buffer;
   if (derived.length !== keyBuf.length) return false;
 
   return timingSafeEqual(derived, keyBuf);
