@@ -1,31 +1,10 @@
-import { and, eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
-import { clientes, lavaderos, pedidos } from "@/db/schema";
 import { linkAviso } from "@/lib/aviso";
 import { requireLavaderoId } from "@/lib/session";
+import { obtenerPedidoDetalle } from "../datos";
 
 export async function SeccionAviso({ pedidoId }: { pedidoId: number }) {
   const lavaderoId = await requireLavaderoId();
-  const db = getDb();
-
-  const [fila] = await db
-    .select({
-      numero: pedidos.numero,
-      estado: pedidos.estado,
-      clienteNombre: clientes.nombre,
-      clienteTelefono: clientes.telefono,
-      lavaderoNombre: lavaderos.nombre,
-    })
-    .from(pedidos)
-    .innerJoin(
-      clientes,
-      and(
-        eq(pedidos.clienteId, clientes.id),
-        eq(clientes.lavaderoId, lavaderoId),
-      ),
-    )
-    .innerJoin(lavaderos, eq(pedidos.lavaderoId, lavaderos.id))
-    .where(and(eq(pedidos.id, pedidoId), eq(pedidos.lavaderoId, lavaderoId)));
+  const fila = await obtenerPedidoDetalle(lavaderoId, pedidoId);
 
   if (!fila || fila.estado !== "listo") {
     return null;
@@ -38,26 +17,22 @@ export async function SeccionAviso({ pedidoId }: { pedidoId: number }) {
     lavadero: fila.lavaderoNombre,
   });
 
+  if (!href) {
+    return (
+      <p className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-center text-sm text-neutral-600">
+        No se le puede avisar: el cliente no dejó teléfono
+      </p>
+    );
+  }
+
   return (
-    <section
-      aria-label="Aviso al cliente"
-      className="space-y-2 border-t border-neutral-200 pt-4"
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex min-h-[48px] w-full items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-base font-semibold text-emerald-900 transition-[transform,background-color] duration-150 ease-out hover:bg-emerald-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
     >
-      <h2 className="text-base font-semibold">Aviso al cliente</h2>
-      {href ? (
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex w-full items-center justify-center rounded-md bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-        >
-          Avisar por WhatsApp
-        </a>
-      ) : (
-        <p className="rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-700">
-          No se le puede avisar: el cliente no dejó teléfono
-        </p>
-      )}
-    </section>
+      Avisarle que está lista
+    </a>
   );
 }

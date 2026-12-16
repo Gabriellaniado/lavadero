@@ -9,14 +9,18 @@ export default function AppError({
   return (
     <div
       role="alert"
-      className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+      className="space-y-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-950"
     >
-      <h1 className="text-base font-semibold">Ocurrió un error inesperado</h1>
-      <p>No se pudo completar la operación. Intentá nuevamente.</p>
+      <div className="space-y-1.5">
+        <h1 className="text-xl font-bold tracking-tight">Algo salió mal</h1>
+        <p className="text-base text-red-900">
+          No se pudo completar la operación. Probá de nuevo.
+        </p>
+      </div>
       <button
         type="button"
         onClick={() => reset()}
-        className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+        className="flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-sky-700 px-5 py-3 text-base font-semibold text-white shadow-sm transition-[transform,background-color] duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 motion-reduce:transition-none motion-reduce:active:scale-100"
       >
         Reintentar
       </button>

@@ -52,10 +52,12 @@ export default async function CajaPage({
   }
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold">Caja del día</h1>
-        <p className="text-sm text-neutral-500">
+        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+          Caja del día
+        </h1>
+        <p className="text-base text-neutral-600">
           {fecha === hoy ? `Hoy (${fecha})` : `Resumen del ${fecha}`}
         </p>
       </header>
@@ -65,23 +67,25 @@ export default async function CajaPage({
       {errorMensaje ? (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          className="rounded-2xl border border-red-200 bg-red-50 p-4 text-base text-red-700"
         >
           {errorMensaje}
         </div>
       ) : caja ? (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg border border-neutral-200 bg-white p-4">
-              <p className="text-xs font-medium text-neutral-500">Cobrado</p>
-              <p className="mt-1 text-2xl font-semibold text-neutral-900">
+            <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+              <p className="text-sm font-medium text-neutral-600">Cobrado</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-neutral-900">
                 {formatearPesos(caja.cobrado)}
               </p>
             </div>
 
-            <div className="rounded-lg border border-neutral-200 bg-white p-4">
-              <p className="text-xs font-medium text-neutral-500">Por cobrar</p>
-              <p className="mt-1 text-2xl font-semibold text-neutral-900">
+            <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+              <p className="text-sm font-medium text-neutral-600">
+                Falta cobrar
+              </p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-neutral-900">
                 {formatearPesos(caja.porCobrar)}
               </p>
               <p className="mt-1 text-xs text-neutral-500">
@@ -90,18 +94,18 @@ export default async function CajaPage({
             </div>
           </div>
 
-          <div className="rounded-lg border border-neutral-200 bg-white">
-            <h2 className="border-b border-neutral-200 px-4 py-3 text-sm font-semibold text-neutral-900">
+          <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+            <h2 className="border-b border-neutral-200 px-4 py-3.5 text-base font-semibold text-neutral-900">
               Cobrado por medio de pago
             </h2>
             <dl className="divide-y divide-neutral-200">
               {MEDIOS.map(({ clave, etiqueta }) => (
                 <div
                   key={clave}
-                  className="flex items-center justify-between px-4 py-3 text-sm"
+                  className="flex items-center justify-between px-4 py-3.5 text-base"
                 >
                   <dt className="text-neutral-700">{etiqueta}</dt>
-                  <dd className="font-medium text-neutral-900">
+                  <dd className="font-semibold tabular-nums text-neutral-900">
                     {formatearPesos(caja.porMedio[clave])}
                   </dd>
                 </div>

@@ -34,6 +34,7 @@ async function ejecutarCambioEstado(
   }
 
   revalidatePath(`/pedidos/${pedidoId}`);
+  revalidatePath(`/pedidos/${pedidoId}/pagos`);
   revalidatePath("/pedidos");
   revalidatePath("/caja");
 

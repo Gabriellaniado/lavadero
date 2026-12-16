@@ -8,6 +8,20 @@ import { parsearMonto } from "@/lib/monto";
 import { buscarClientePorTelefono, crearPedido } from "@/lib/pedidos/crear";
 import { requireLavaderoId } from "@/lib/session";
 
+export type EstadoCrearPedido =
+  | ResultadoAccion
+  | {
+      ok: false;
+      conflictoTelefono: {
+        clienteId: number;
+        clienteNombre: string;
+      };
+    };
+
+function normalizarNombre(valor: string): string {
+  return valor.trim().toLocaleLowerCase("es-AR");
+}
+
 export async function buscarClienteAction(
   telefono: string,
 ): Promise<{ id: number; nombre: string } | null> {
@@ -16,16 +30,19 @@ export async function buscarClienteAction(
 }
 
 export async function crearPedidoAction(
-  _prevState: ResultadoAccion | null,
+  _prevState: EstadoCrearPedido | null,
   formData: FormData,
-): Promise<ResultadoAccion> {
+): Promise<EstadoCrearPedido> {
   const lavaderoId = await requireLavaderoId();
 
   const nombre = String(formData.get("nombre") ?? "");
   const telefono = String(formData.get("telefono") ?? "");
   const totalRaw = String(formData.get("total") ?? "");
+  const confirmarClienteId = String(
+    formData.get("confirmarClienteId") ?? "",
+  ).trim();
   const total = parsearMonto(totalRaw);
-  if (total === null) {
+  if (nombre.trim().length === 0 || total === null) {
     return {
       ok: false,
       codigo: "DATOS_INVALIDOS",
@@ -33,9 +50,27 @@ export async function crearPedidoAction(
     };
   }
 
+  const db = getDb();
+  if (telefono.trim() !== "") {
+    const existente = await buscarClientePorTelefono(db, lavaderoId, telefono);
+    if (
+      existente &&
+      normalizarNombre(existente.nombre) !== normalizarNombre(nombre) &&
+      confirmarClienteId !== String(existente.id)
+    ) {
+      return {
+        ok: false,
+        conflictoTelefono: {
+          clienteId: existente.id,
+          clienteNombre: existente.nombre,
+        },
+      };
+    }
+  }
+
   let creadoId: number;
   try {
-    const creado = await crearPedido(getDb(), lavaderoId, {
+    const creado = await crearPedido(db, lavaderoId, {
       nombre,
       telefono,
       total,
@@ -50,5 +85,5 @@ export async function crearPedidoAction(
 
   revalidatePath("/pedidos");
   revalidatePath("/caja");
-  redirect(`/pedidos/${creadoId}`);
+  redirect(`/pedidos/${creadoId}/guardado`);
 }

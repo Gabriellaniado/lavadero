@@ -1,14 +1,18 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import type { ResultadoAccion } from "@/lib/errors";
-import { buscarClienteAction, crearPedidoAction } from "./actions";
+import {
+  buscarClienteAction,
+  crearPedidoAction,
+  type EstadoCrearPedido,
+} from "./actions";
 
 type ClienteSugerido = { id: number; nombre: string };
+type ConflictoTelefono = { clienteId: number; clienteNombre: string };
 
 export function FormularioNuevoPedido() {
   const [state, formAction, isPending] = useActionState<
-    ResultadoAccion | null,
+    EstadoCrearPedido | null,
     FormData
   >(crearPedidoAction, null);
 
@@ -18,10 +22,13 @@ export function FormularioNuevoPedido() {
   const [clienteEncontrado, setClienteEncontrado] =
     useState<ClienteSugerido | null>(null);
   const [buscando, setBuscando] = useState(false);
+  const [conflicto, setConflicto] = useState<ConflictoTelefono | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busquedaSeqRef = useRef(0);
   const nombreAutocompletadoRef = useRef<string | null>(null);
+  const telefonoInputRef = useRef<HTMLInputElement>(null);
+  const enfocarTelefonoRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -30,6 +37,21 @@ export function FormularioNuevoPedido() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (state && !state.ok && "conflictoTelefono" in state) {
+      setConflicto(state.conflictoTelefono);
+    } else {
+      setConflicto(null);
+    }
+  }, [state]);
+
+  useEffect(() => {
+    if (!conflicto && enfocarTelefonoRef.current) {
+      enfocarTelefonoRef.current = false;
+      telefonoInputRef.current?.focus();
+    }
+  }, [conflicto]);
 
   async function ejecutarBusqueda(valor: string) {
     const seq = ++busquedaSeqRef.current;
@@ -105,16 +127,60 @@ export function FormularioNuevoPedido() {
     setNombre(valor);
   }
 
+  if (conflicto) {
+    return (
+      <div className="space-y-5 rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
+        <p className="text-lg font-semibold leading-snug text-neutral-900">
+          Ese teléfono es de {conflicto.clienteNombre}. ¿Es la misma persona?
+        </p>
+
+        <div className="space-y-3">
+          <form action={formAction}>
+            <input type="hidden" name="telefono" value={telefono} />
+            <input type="hidden" name="nombre" value={nombre} />
+            <input type="hidden" name="total" value={total} />
+            <input
+              type="hidden"
+              name="confirmarClienteId"
+              value={String(conflicto.clienteId)}
+            />
+            <button
+              type="submit"
+              disabled={isPending}
+              className="min-h-[52px] w-full rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white transition-colors duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isPending ? "Guardando..." : `Sí, es ${conflicto.clienteNombre}`}
+            </button>
+          </form>
+
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={() => {
+              enfocarTelefonoRef.current = true;
+              setConflicto(null);
+            }}
+            className="min-h-[52px] w-full rounded-2xl border border-neutral-300 bg-white px-5 py-3.5 text-lg font-semibold text-neutral-800 transition-colors duration-150 ease-out hover:bg-neutral-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            No, cambiar el teléfono
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <form action={formAction} className="space-y-4">
-      <div className="space-y-1">
+    <form action={formAction} className="space-y-5">
+      <div className="space-y-1.5">
         <label
           htmlFor="telefono"
-          className="block text-sm font-medium text-neutral-800"
+          className="block text-base font-semibold text-neutral-900"
         >
-          Teléfono <span className="font-normal text-neutral-500">(opcional)</span>
+          Teléfono{" "}
+          <span className="font-normal text-neutral-500">(opcional)</span>
         </label>
         <input
+          ref={telefonoInputRef}
           id="telefono"
           name="telefono"
           type="tel"
@@ -124,12 +190,12 @@ export function FormularioNuevoPedido() {
           onChange={(e) => handleTelefonoChange(e.target.value)}
           onBlur={handleTelefonoBlur}
           placeholder="Ej: 11 2345-6789"
-          className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none"
+          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
         />
         {buscando ? (
-          <p className="text-xs text-neutral-500">Buscando cliente...</p>
+          <p className="text-sm text-neutral-500">Buscando cliente...</p>
         ) : clienteEncontrado ? (
-          <div className="flex items-center justify-between gap-2 text-xs text-emerald-700">
+          <div className="flex items-center justify-between gap-2 text-sm text-emerald-700">
             <span>Cliente encontrado: {clienteEncontrado.nombre}</span>
             {nombre.trim() !== clienteEncontrado.nombre ? (
               <button
@@ -138,7 +204,7 @@ export function FormularioNuevoPedido() {
                   nombreAutocompletadoRef.current = clienteEncontrado.nombre;
                   setNombre(clienteEncontrado.nombre);
                 }}
-                className="font-medium underline"
+                className="font-semibold underline"
               >
                 Usar nombre
               </button>
@@ -147,10 +213,10 @@ export function FormularioNuevoPedido() {
         ) : null}
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <label
           htmlFor="nombre"
-          className="block text-sm font-medium text-neutral-800"
+          className="block text-base font-semibold text-neutral-900"
         >
           Nombre
         </label>
@@ -163,14 +229,14 @@ export function FormularioNuevoPedido() {
           value={nombre}
           onChange={(e) => handleNombreChange(e.target.value)}
           placeholder="Nombre del cliente"
-          className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none"
+          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
         />
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <label
           htmlFor="total"
-          className="block text-sm font-medium text-neutral-800"
+          className="block text-base font-semibold text-neutral-900"
         >
           Total ($)
         </label>
@@ -182,15 +248,15 @@ export function FormularioNuevoPedido() {
           required
           value={total}
           onChange={(e) => setTotal(e.target.value)}
-          placeholder="Ej: 5000"
-          className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none"
+          placeholder="Ej: 5.000"
+          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg tabular-nums text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
         />
       </div>
 
-      {state && !state.ok ? (
+      {state && !state.ok && "mensaje" in state ? (
         <p
           role="alert"
-          className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-base text-red-700"
         >
           {state.mensaje}
         </p>
@@ -199,7 +265,7 @@ export function FormularioNuevoPedido() {
       <button
         type="submit"
         disabled={isPending}
-        className="w-full rounded-md bg-neutral-900 px-4 py-3 text-base font-medium text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+        className="min-h-[54px] w-full rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white transition-colors duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isPending ? "Guardando..." : "Guardar pedido"}
       </button>

@@ -36,6 +36,7 @@ export async function registrarPagoAction(
   }
 
   revalidatePath(`/pedidos/${pedidoId}`);
+  revalidatePath(`/pedidos/${pedidoId}/pagos`);
   revalidatePath("/pedidos");
   revalidatePath("/caja");
   return { ok: true };
@@ -57,6 +58,7 @@ export async function anularPagoAction(
   }
 
   revalidatePath(`/pedidos/${pedidoId}`);
+  revalidatePath(`/pedidos/${pedidoId}/pagos`);
   revalidatePath("/pedidos");
   revalidatePath("/caja");
   return { ok: true };
