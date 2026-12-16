@@ -22,7 +22,10 @@ export const sessionOptions: SessionOptions = {
   cookieOptions: {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure:
+      process.env.COOKIE_SECURE === "false"
+        ? false
+        : process.env.NODE_ENV === "production",
     path: "/",
   },
 };

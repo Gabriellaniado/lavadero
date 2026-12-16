@@ -4,6 +4,8 @@ import { clientes, lavaderos, pedidos } from "@/db/schema";
 import { ErrorDominio } from "@/lib/errors";
 import { normalizarTelefono } from "@/lib/telefono";
 
+const MAX_INT4 = 2147483647;
+
 export async function crearPedido(
   db: Db,
   lavaderoId: number,
@@ -25,7 +27,11 @@ export async function crearPedido(
       throw new ErrorDominio("DATOS_INVALIDOS");
     }
 
-    if (!Number.isInteger(datos.total) || datos.total <= 0) {
+    if (
+      !Number.isInteger(datos.total) ||
+      datos.total <= 0 ||
+      datos.total > MAX_INT4
+    ) {
       throw new ErrorDominio("DATOS_INVALIDOS");
     }
 

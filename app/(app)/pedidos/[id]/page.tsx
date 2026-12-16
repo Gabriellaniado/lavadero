@@ -9,6 +9,12 @@ import { requireLavaderoId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
+const MAX_INT4 = 2147483647;
+
+function formatearPesos(monto: number): string {
+  return `$${new Intl.NumberFormat("es-AR").format(monto)}`;
+}
+
 export default async function DetallePedidoPage({
   params,
 }: {
@@ -18,7 +24,7 @@ export default async function DetallePedidoPage({
   const { id } = await params;
   const pedidoId = Number(id);
 
-  if (!Number.isInteger(pedidoId) || pedidoId <= 0) {
+  if (!Number.isInteger(pedidoId) || pedidoId <= 0 || pedidoId > MAX_INT4) {
     notFound();
   }
 
@@ -49,7 +55,7 @@ export default async function DetallePedidoPage({
         {fila.clienteTelefono ? (
           <p className="text-xs text-neutral-500">{fila.clienteTelefono}</p>
         ) : null}
-        <p className="text-sm font-medium">Total: ${fila.total}</p>
+        <p className="text-sm font-medium">Total: {formatearPesos(fila.total)}</p>
       </header>
 
       <SeccionEstado pedidoId={fila.id} />

@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
-import { ErrorDominio, type ResultadoAccion } from "@/lib/errors";
+import { ErrorDominio, mensajeDeError, type ResultadoAccion } from "@/lib/errors";
+import { parsearMonto } from "@/lib/monto";
 import { buscarClientePorTelefono, crearPedido } from "@/lib/pedidos/crear";
 import { requireLavaderoId } from "@/lib/session";
 
@@ -22,8 +23,15 @@ export async function crearPedidoAction(
 
   const nombre = String(formData.get("nombre") ?? "");
   const telefono = String(formData.get("telefono") ?? "");
-  const totalRaw = String(formData.get("total") ?? "").trim();
-  const total = totalRaw === "" ? NaN : Number(totalRaw);
+  const totalRaw = String(formData.get("total") ?? "");
+  const total = parsearMonto(totalRaw);
+  if (total === null) {
+    return {
+      ok: false,
+      codigo: "DATOS_INVALIDOS",
+      mensaje: mensajeDeError("DATOS_INVALIDOS"),
+    };
+  }
 
   let creadoId: number;
   try {

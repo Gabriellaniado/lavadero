@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { clientes, pagos, pedidos, type Estado } from "@/db/schema";
+import { normalizarTelefono } from "@/lib/telefono";
 
 export type PedidoResumen = {
   id: number;
@@ -57,6 +58,11 @@ export async function listarPedidos(
     const digitos = texto.replace(/\D/g, "");
     if (digitos.length > 0 && /^[\d\s\-+().#]+$/.test(texto)) {
       condicionesTexto.push(like(clientes.telefono, `%${digitos}%`));
+    }
+
+    const telefonoNormalizado = normalizarTelefono(texto);
+    if (telefonoNormalizado !== null) {
+      condicionesTexto.push(eq(clientes.telefono, telefonoNormalizado));
     }
 
     const filtroTexto = or(...condicionesTexto);
