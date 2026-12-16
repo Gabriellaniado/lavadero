@@ -33,6 +33,7 @@ export function FormularioPago({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const montoInputRef = useRef<HTMLInputElement>(null);
+  const enviandoRef = useRef(false);
 
   useEffect(() => {
     if (modo === "parte") {
@@ -42,6 +43,8 @@ export function FormularioPago({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (enviandoRef.current) return;
+    enviandoRef.current = true;
     setError(null);
 
     const montoAEnviar = modo === "todo" ? String(saldo) : montoTexto;
@@ -53,12 +56,14 @@ export function FormularioPago({
           medio,
         });
         if (!resultado.ok) {
+          enviandoRef.current = false;
           setError(resultado.mensaje);
           router.refresh();
           return;
         }
         router.replace(`/pedidos/${pedidoId}`);
       } catch {
+        enviandoRef.current = false;
         setError(ERROR_RED);
         router.refresh();
       }
