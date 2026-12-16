@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  anularPagoAction,
+  registrarPagoAction,
+} from "@/components/detalle/pagos/actions";
+import { BotonAnularPago } from "@/components/detalle/pagos/BotonAnularPago";
+import { FormularioPago } from "@/components/detalle/pagos/FormularioPago";
+import { ERROR_RED } from "@/components/detalle/formato";
+
+const { router } = vi.hoisted(() => ({
+  router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/components/detalle/pagos/actions", () => ({
+  anularPagoAction: vi.fn(),
+  registrarPagoAction: vi.fn(),
+}));
+
+const click = async (rol: "button" | "radio", nombre: string | RegExp) => {
+  await act(async () => {
+    fireEvent.click(screen.getByRole(rol, { name: nombre }));
+  });
+};
+const boton = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+const radio = (name: RegExp | string) => screen.getByRole<HTMLInputElement>("radio", { name });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(registrarPagoAction).mockResolvedValue({ ok: true });
+  vi.mocked(anularPagoAction).mockResolvedValue({ ok: true });
+});
+
+describe("FormularioPago", () => {
+  const montar = () => render(<FormularioPago pedidoId={4} saldo={5000} />);
+
+  it("arranca en Pagó todo + Efectivo, sin campo de monto", () => {
+    montar();
+    expect(radio(/Pagó todo/).checked).toBe(true);
+    expect(radio("Efectivo").checked).toBe(true);
+    expect(screen.queryByLabelText("¿Cuánto pagó?")).toBeNull();
+    expect(screen.getByRole("radio", { name: /Pagó todo.*\$5\.000/ })).toBeTruthy();
+  });
+
+  it("Pagó todo cobra el saldo entero y vuelve al pedido", async () => {
+    montar();
+    await click("button", "Guardar pago");
+    expect(registrarPagoAction).toHaveBeenCalledWith(4, { monto: "5000", medio: "efectivo" });
+    expect(router.replace).toHaveBeenCalledWith("/pedidos/4");
+  });
+
+  it.each([
+    ["Transferencia", "transferencia"],
+    ["Mercado Pago", "mercado_pago"],
+    ["Tarjeta", "tarjeta"],
+  ])("envía el medio %s", async (etiqueta, medio) => {
+    montar();
+    await click("radio", etiqueta);
+    await click("button", "Guardar pago");
+    expect(registrarPagoAction).toHaveBeenCalledWith(4, { monto: "5000", medio });
+  });
+
+  it("Pagó una parte muestra el campo numérico enfocado y envía lo escrito", async () => {
+    montar();
+    await click("radio", "Pagó una parte");
+    const input = screen.getByLabelText<HTMLInputElement>("¿Cuánto pagó?");
+    expect(document.activeElement).toBe(input);
+    expect(input.inputMode || input.getAttribute("inputmode")).toBe("numeric");
+    fireEvent.change(input, { target: { value: "$3.000" } });
+    await click("button", "Guardar pago");
+    expect(registrarPagoAction).toHaveBeenCalledWith(4, { monto: "$3.000", medio: "efectivo" });
+  });
+
+  it("volver a Pagó todo oculta el campo y cobra el saldo, no lo escrito", async () => {
+    montar();
+    await click("radio", "Pagó una parte");
+    fireEvent.change(screen.getByLabelText("¿Cuánto pagó?"), { target: { value: "100" } });
+    await click("radio", /Pagó todo/);
+    expect(screen.queryByLabelText("¿Cuánto pagó?")).toBeNull();
+    await click("button", "Guardar pago");
+    expect(registrarPagoAction).toHaveBeenCalledWith(4, { monto: "5000", medio: "efectivo" });
+  });
+
+  it("doble submit en el mismo tick registra un solo pago", async () => {
+    let resolver!: (v: { ok: true }) => void;
+    vi.mocked(registrarPagoAction).mockReturnValue(new Promise((r) => (resolver = r)));
+    const { container } = montar();
+    const form = container.querySelector("form")!;
+    await act(async () => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    fireEvent.submit(form);
+    expect(registrarPagoAction).toHaveBeenCalledTimes(1);
+    expect(boton("Guardando...").disabled).toBe(true);
+    await act(async () => resolver({ ok: true }));
+    expect(router.replace).toHaveBeenCalledOnce();
+  });
+
+  it("después de guardar bien no se puede volver a enviar", async () => {
+    const { container } = montar();
+    await click("button", "Guardar pago");
+    await act(async () => {
+      fireEvent.submit(container.querySelector("form")!);
+    });
+    expect(registrarPagoAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("error de negocio: muestra el mensaje, refresca, no navega y deja reintentar", async () => {
+    vi.mocked(registrarPagoAction).mockResolvedValueOnce({ ok: false, codigo: "SUPERA_SALDO", mensaje: "Es mucho" });
+    montar();
+    await click("button", "Guardar pago");
+    expect(screen.getByRole("alert").textContent).toBe("Es mucho");
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(router.replace).not.toHaveBeenCalled();
+    await click("button", "Guardar pago");
+    expect(registrarPagoAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("corte de red: avisa que revise el historial, refresca, no navega y deja reintentar", async () => {
+    vi.mocked(registrarPagoAction).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    montar();
+    await click("button", "Guardar pago");
+    expect(screen.getByRole("alert").textContent).toBe(ERROR_RED);
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(router.replace).not.toHaveBeenCalled();
+    await click("button", "Guardar pago");
+    expect(registrarPagoAction).toHaveBeenCalledTimes(2);
+    expect(router.replace).toHaveBeenCalledWith("/pedidos/4");
+  });
+
+  it.each(["Pagó una parte", /Pagó todo/])("cambiar de opción (%s) borra el error", async (opcion) => {
+    vi.mocked(registrarPagoAction).mockRejectedValue(new Error("x"));
+    montar();
+    if (opcion instanceof RegExp) await click("radio", "Pagó una parte");
+    await click("button", "Guardar pago");
+    screen.getByRole("alert");
+    await click("radio", opcion);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("BotonAnularPago", () => {
+  const montar = () => render(<BotonAnularPago pedidoId={4} pagoId={9} />);
+
+  it("Anular pide confirmación y no llama a la action", async () => {
+    montar();
+    await click("button", "Anular");
+    screen.getByText("¿Seguro que querés anular este pago?");
+    expect(anularPagoAction).not.toHaveBeenCalled();
+  });
+
+  it("Cancelar cierra la confirmación sin anular", async () => {
+    montar();
+    await click("button", "Anular");
+    await click("button", "Cancelar");
+    boton("Anular");
+    expect(anularPagoAction).not.toHaveBeenCalled();
+  });
+
+  it("Confirmar anula ese pago y refresca", async () => {
+    montar();
+    await click("button", "Anular");
+    await click("button", "Confirmar");
+    expect(anularPagoAction).toHaveBeenCalledWith(4, 9);
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("mientras anula, los dos botones quedan deshabilitados", async () => {
+    let resolver!: (v: { ok: true }) => void;
+    vi.mocked(anularPagoAction).mockReturnValue(new Promise((r) => (resolver = r)));
+    montar();
+    await click("button", "Anular");
+    await click("button", "Confirmar");
+    expect(boton("Anulando...").disabled).toBe(true);
+    expect(boton("Cancelar").disabled).toBe(true);
+    await act(async () => resolver({ ok: true }));
+  });
+
+  it.each([
+    ["error de negocio", () => vi.mocked(anularPagoAction).mockResolvedValue({ ok: false, codigo: "YA_ANULADO", mensaje: "Ya estaba" }), "Ya estaba"],
+    ["corte de red", () => vi.mocked(anularPagoAction).mockRejectedValue(new Error("x")), ERROR_RED],
+  ])("%s: muestra el mensaje, cierra la confirmación y refresca", async (_caso, preparar, mensaje) => {
+    preparar();
+    montar();
+    await click("button", "Anular");
+    await click("button", "Confirmar");
+    expect(screen.getByRole("alert").textContent).toBe(mensaje);
+    boton("Anular");
+    expect(router.refresh).toHaveBeenCalledOnce();
+
+    await click("button", "Anular");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

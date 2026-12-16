@@ -1,0 +1,224 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BuscadorPedidos } from "@/components/lista/BuscadorPedidos";
+import { ListaPedidos } from "@/components/lista/ListaPedidos";
+import { PestanasEstado } from "@/components/lista/PestanasEstado";
+import type { PedidoResumen } from "@/lib/pedidos/buscar";
+
+const { router } = vi.hoisted(() => ({
+  router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/link", () => ({
+  default: (props: ComponentProps<"a">) => <a {...props} />,
+}));
+
+const pedido = (p: Partial<PedidoResumen> = {}): PedidoResumen => ({
+  id: 8,
+  numero: 12,
+  cliente: "Ana",
+  telefono: "5491123456789",
+  estado: "listo",
+  total: 8000,
+  saldo: 3000,
+  createdAt: new Date(),
+  ...p,
+});
+
+describe("ListaPedidos", () => {
+  it("sin pedidos ni filtro invita a cargar el primero", () => {
+    const { container } = render(<ListaPedidos pedidos={[]} hayFiltro={false} />);
+    screen.getByText("Todavía no hay pedidos.");
+    expect(container.textContent).toContain("Tocá Nuevo abajo para cargar el primero.");
+  });
+
+  it("sin resultados con filtro no invita a cargar", () => {
+    const { container } = render(<ListaPedidos pedidos={[]} hayFiltro />);
+    screen.getByText("No encontramos pedidos con ese filtro.");
+    expect(container.textContent).not.toContain("Tocá");
+  });
+
+  it("cada pedido linkea a su detalle con número, cliente, teléfono y total", () => {
+    render(<ListaPedidos pedidos={[pedido()]} hayFiltro={false} />);
+    const link = screen.getByRole("link");
+    expect(link.getAttribute("href")).toBe("/pedidos/8");
+    for (const texto of ["#12", "Ana", "5491123456789", "$8.000"]) {
+      expect(link.textContent).toContain(texto);
+    }
+  });
+
+  it("sin teléfono no lo muestra", () => {
+    render(<ListaPedidos pedidos={[pedido({ telefono: null })]} hayFiltro={false} />);
+    expect(screen.getByRole("link").textContent).not.toMatch(/549/);
+  });
+
+  it.each([
+    ["recibido", "Llegó"],
+    ["listo", "Lista"],
+    ["entregado", "Se fue"],
+    ["cancelado", "Cancelado"],
+  ] as const)("el estado %s se muestra como %s", (estado, etiqueta) => {
+    render(<ListaPedidos pedidos={[pedido({ estado })]} hayFiltro={false} />);
+    screen.getByText(etiqueta);
+  });
+
+  it("con saldo dice cuánto falta", () => {
+    render(<ListaPedidos pedidos={[pedido()]} hayFiltro={false} />);
+    expect(screen.getByRole("link").textContent).toContain("Falta $3.000");
+  });
+
+  it("sin saldo dice Pago", () => {
+    render(<ListaPedidos pedidos={[pedido({ saldo: 0 })]} hayFiltro={false} />);
+    screen.getByText("Pago");
+  });
+
+  it("cancelado no dice ni Falta ni Pago", () => {
+    render(<ListaPedidos pedidos={[pedido({ estado: "cancelado" })]} hayFiltro={false} />);
+    expect(screen.queryByText("Pago")).toBeNull();
+    expect(screen.getByRole("link").textContent).not.toContain("Falta");
+  });
+});
+
+describe("PestanasEstado", () => {
+  const hrefs = () =>
+    screen.getAllByRole("link").map((l) => `${l.textContent}=${l.getAttribute("href")}`);
+
+  it("sin búsqueda, cada pestaña filtra por su estado", () => {
+    render(<PestanasEstado />);
+    expect(hrefs()).toEqual([
+      "Todos=/pedidos",
+      "Llegaron=/pedidos?estado=recibido",
+      "Listos=/pedidos?estado=listo",
+      "Se fueron=/pedidos?estado=entregado",
+      "Cancelados=/pedidos?estado=cancelado",
+    ]);
+  });
+
+  it("conserva el texto buscado", () => {
+    render(<PestanasEstado texto="ana paz" />);
+    expect(hrefs()[0]).toBe("Todos=/pedidos?q=ana+paz");
+    expect(hrefs()[2]).toBe("Listos=/pedidos?estado=listo&q=ana+paz");
+  });
+
+  it.each([
+    [undefined, "Todos"],
+    ["listo", "Listos"],
+  ] as const)("con estado %s la activa es %s", (estadoActual, activa) => {
+    render(<PestanasEstado estadoActual={estadoActual} />);
+    const activas = screen.getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "page");
+    expect(activas.map((l) => l.textContent)).toEqual([activa]);
+  });
+});
+
+describe("BuscadorPedidos", () => {
+  const input = () => screen.getByRole<HTMLInputElement>("searchbox");
+  const escribir = (value: string) => fireEvent.change(input(), { target: { value } });
+  const avanzar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("navega recién a los 250 ms, con el último texto", async () => {
+    render(<BuscadorPedidos />);
+    escribir("a");
+    await avanzar(200);
+    escribir("ana");
+    await avanzar(249);
+    expect(router.replace).not.toHaveBeenCalled();
+    await avanzar(1);
+    expect(router.replace).toHaveBeenCalledOnce();
+    expect(router.replace).toHaveBeenCalledWith("/pedidos?q=ana");
+  });
+
+  it("conserva el estado filtrado, también en el form sin JS", async () => {
+    const { container } = render(<BuscadorPedidos estado="listo" />);
+    expect(container.querySelector<HTMLInputElement>('input[name="estado"]')?.value).toBe("listo");
+    escribir("  ana  ");
+    await avanzar(250);
+    expect(router.replace).toHaveBeenCalledWith("/pedidos?estado=listo&q=ana");
+  });
+
+  it("enviar busca enseguida y cancela el debounce", async () => {
+    render(<BuscadorPedidos />);
+    escribir("ana");
+    fireEvent.submit(screen.getByRole("search"));
+    expect(router.replace).toHaveBeenCalledWith("/pedidos?q=ana");
+    await avanzar(1000);
+    expect(router.replace).toHaveBeenCalledOnce();
+  });
+
+  it("enviar sin cambios navega a la misma búsqueda", () => {
+    render(<BuscadorPedidos valorInicial="ana" />);
+    fireEvent.submit(screen.getByRole("search"));
+    expect(router.replace).toHaveBeenCalledWith("/pedidos?q=ana");
+  });
+
+  it("Limpiar aparece sólo con texto", () => {
+    render(<BuscadorPedidos />);
+    expect(screen.queryByRole("button", { name: "Limpiar" })).toBeNull();
+    escribir("a");
+    screen.getByRole("button", { name: "Limpiar" });
+  });
+
+  it("Limpiar vacía, navega a la lista y cancela el debounce", async () => {
+    render(<BuscadorPedidos valorInicial="ana" />);
+    escribir("anab");
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar" }));
+    expect(input().value).toBe("");
+    expect(router.replace).toHaveBeenCalledWith("/pedidos");
+    await avanzar(1000);
+    expect(router.replace).toHaveBeenCalledOnce();
+  });
+
+  it("Limpiar sin debounce pendiente", () => {
+    render(<BuscadorPedidos valorInicial="ana" />);
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar" }));
+    expect(router.replace).toHaveBeenCalledWith("/pedidos");
+  });
+
+  it("un cambio de URL externo actualiza el campo", () => {
+    const { rerender } = render(<BuscadorPedidos valorInicial="ana" />);
+    rerender(<BuscadorPedidos valorInicial="beto" />);
+    expect(input().value).toBe("beto");
+  });
+
+  it("no pisa lo que se escribe mientras hay un debounce pendiente", () => {
+    const { rerender } = render(<BuscadorPedidos valorInicial="" />);
+    escribir("ca");
+    rerender(<BuscadorPedidos valorInicial="beto" />);
+    expect(input().value).toBe("ca");
+  });
+
+  it("no pisa el campo mientras tiene el foco", () => {
+    const { rerender } = render(<BuscadorPedidos valorInicial="ana" />);
+    input().focus();
+    rerender(<BuscadorPedidos valorInicial="beto" />);
+    expect(input().value).toBe("ana");
+  });
+
+  it("ignora respuestas intermedias hasta que llega la búsqueda pedida", async () => {
+    const { rerender } = render(<BuscadorPedidos valorInicial="" />);
+    escribir("ana");
+    await avanzar(250);
+    rerender(<BuscadorPedidos valorInicial="an" />);
+    expect(input().value).toBe("ana");
+    rerender(<BuscadorPedidos valorInicial="ana" />);
+    rerender(<BuscadorPedidos valorInicial="otra" />);
+    expect(input().value).toBe("otra");
+  });
+
+  it("desmontar cancela el debounce", async () => {
+    const { unmount } = render(<BuscadorPedidos />);
+    escribir("ana");
+    unmount();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,226 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cancelarAction,
+  entregarAction,
+  marcarListoAction,
+} from "@/components/detalle/estado/actions";
+import { ControlesEstado } from "@/components/detalle/estado/ControlesEstado";
+import { ERROR_RED } from "@/components/detalle/formato";
+
+const { router } = vi.hoisted(() => ({
+  router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/link", () => ({
+  default: (props: ComponentProps<"a">) => <a {...props} />,
+}));
+vi.mock("@/components/detalle/estado/actions", () => ({
+  cancelarAction: vi.fn(),
+  entregarAction: vi.fn(),
+  marcarListoAction: vi.fn(),
+}));
+
+const WA = "https://wa.me/5491123456789?text=hola";
+type Props = ComponentProps<typeof ControlesEstado>;
+const props = (p: Partial<Props> = {}): Props => ({
+  pedidoId: 7,
+  estado: "recibido",
+  saldo: 5000,
+  tienePagosVigentes: false,
+  avisoHref: null,
+  ...p,
+});
+const montar = (p: Partial<Props> = {}) => render(<ControlesEstado {...props(p)} />);
+const click = async (nombre: string | RegExp) => {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: nombre }));
+  });
+};
+
+/** Acciones visibles (botones y links), sin los dos links chicos de abajo. */
+function acciones() {
+  return Array.from(document.querySelectorAll("button, a"))
+    .map((e) => `${e.tagName === "A" ? "link" : "botón"}:${e.textContent}`)
+    .filter((t) => t !== "link:Ver pagos" && t !== "botón:Cancelar pedido");
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("qué botón aparece (tabla de H10)", () => {
+  it.each<[string, Partial<Props>, string[]]>([
+    ["recibido con saldo", { estado: "recibido", saldo: 5000 }, ["botón:Ya está lista", "link:Cobrar"]],
+    ["recibido sin saldo", { estado: "recibido", saldo: 0 }, ["botón:Ya está lista"]],
+    ["listo con saldo y teléfono", { estado: "listo", saldo: 5000, avisoHref: WA }, ["link:Cobrar $5.000", "link:Avisarle que está lista"]],
+    ["listo sin saldo y con teléfono", { estado: "listo", saldo: 0, avisoHref: WA }, ["botón:Entregar", "link:Avisarle que está lista"]],
+    ["entregado con saldo", { estado: "entregado", saldo: 1200 }, ["link:Cobrar $1.200"]],
+    ["entregado sin saldo", { estado: "entregado", saldo: 0 }, []],
+    ["cancelado", { estado: "cancelado", saldo: 5000 }, []],
+  ])("%s", (_caso, p, esperado) => {
+    montar(p);
+    expect(acciones()).toEqual(esperado);
+  });
+
+  it.each([
+    [5000, "link:Cobrar $5.000"],
+    [0, "botón:Entregar"],
+  ])("listo sin teléfono (saldo %i): sin link de aviso y con la explicación", (saldo, principal) => {
+    montar({ estado: "listo", saldo, avisoHref: null });
+    expect(acciones()).toEqual([principal]);
+    screen.getByText("No se le puede avisar: el cliente no dejó teléfono");
+  });
+
+  it.each(["recibido", "entregado", "cancelado"] as const)("%s no habla del aviso", (estado) => {
+    montar({ estado });
+    expect(screen.queryByText(/No se le puede avisar/)).toBeNull();
+  });
+
+  it("Cobrar lleva a la pantalla de cobro del pedido", () => {
+    montar({ estado: "listo" });
+    expect(screen.getByRole("link", { name: "Cobrar $5.000" }).getAttribute("href")).toBe("/pedidos/7/cobrar");
+  });
+
+  it("el aviso abre WhatsApp en pestaña nueva", () => {
+    montar({ estado: "listo", avisoHref: WA });
+    const link = screen.getByRole("link", { name: "Avisarle que está lista" });
+    expect(link.getAttribute("href")).toBe(WA);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it.each(["recibido", "listo", "entregado", "cancelado"] as const)("Ver pagos está siempre (%s)", (estado) => {
+    montar({ estado });
+    expect(screen.getByRole("link", { name: "Ver pagos" }).getAttribute("href")).toBe("/pedidos/7/pagos");
+  });
+
+  it.each<[Props["estado"], boolean, boolean]>([
+    ["recibido", false, true],
+    ["listo", false, true],
+    ["recibido", true, false],
+    ["listo", true, false],
+    ["entregado", false, false],
+    ["cancelado", false, false],
+  ])("Cancelar pedido: %s, pagos vigentes %s → visible %s", (estado, tienePagosVigentes, visible) => {
+    montar({ estado, tienePagosVigentes });
+    expect(screen.queryByRole("button", { name: "Cancelar pedido" }) !== null).toBe(visible);
+  });
+});
+
+describe("acciones", () => {
+  it.each([
+    ["Ya está lista", { estado: "recibido" }, marcarListoAction],
+    ["Entregar", { estado: "listo", saldo: 0 }, entregarAction],
+  ] as const)("%s llama a su action con el pedido", async (boton, p, accion) => {
+    vi.mocked(accion).mockResolvedValue({ ok: true });
+    montar(p);
+    await click(boton);
+    expect(accion).toHaveBeenCalledWith(7);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Ya está lista", "Actualizando...", { estado: "recibido" }, marcarListoAction],
+    ["Entregar", "Entregando...", { estado: "listo", saldo: 0 }, entregarAction],
+  ] as const)("%s queda deshabilitado mientras está pendiente", async (boton, texto, p, accion) => {
+    let resolver!: (v: { ok: true }) => void;
+    vi.mocked(accion).mockReturnValue(new Promise((r) => (resolver = r)));
+    montar(p);
+    await click(boton);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: texto }).disabled).toBe(true);
+    await act(async () => resolver({ ok: true }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: boton }).disabled).toBe(false);
+  });
+
+  it("error de negocio: muestra el mensaje y refresca", async () => {
+    vi.mocked(entregarAction).mockResolvedValue({ ok: false, codigo: "SALDO_PENDIENTE", mensaje: "Debe plata" });
+    montar({ estado: "listo", saldo: 0 });
+    await click("Entregar");
+    expect(screen.getByRole("alert").textContent).toBe("Debe plata");
+    expect(router.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("corte de red: muestra el aviso de red y refresca", async () => {
+    vi.mocked(marcarListoAction).mockRejectedValue(new Error("offline"));
+    montar();
+    await click("Ya está lista");
+    expect(screen.getByRole("alert").textContent).toBe(ERROR_RED);
+    expect(router.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("el error sobrevive al refresh que trae datos nuevos y se borra con el siguiente cambio", async () => {
+    vi.mocked(entregarAction).mockResolvedValue({ ok: false, codigo: "SALDO_PENDIENTE", mensaje: "Debe plata" });
+    const { rerender } = montar({ estado: "listo", saldo: 0 });
+    await click("Entregar");
+
+    rerender(<ControlesEstado {...props({ estado: "listo", saldo: 800 })} />);
+    expect(screen.getByRole("alert").textContent).toBe("Debe plata");
+
+    rerender(<ControlesEstado {...props({ estado: "entregado", saldo: 0 })} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("un reintento exitoso borra el error anterior", async () => {
+    vi.mocked(marcarListoAction).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ok: true });
+    montar();
+    await click("Ya está lista");
+    await click("Ya está lista");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("cancelar pedido", () => {
+  it("pide confirmación antes de llamar a la action", async () => {
+    montar();
+    await click("Cancelar pedido");
+    screen.getByText("¿Seguro que querés cancelar este pedido?");
+    expect(cancelarAction).not.toHaveBeenCalled();
+  });
+
+  it("No, volver cierra la confirmación sin cancelar", async () => {
+    montar();
+    await click("Cancelar pedido");
+    await click("No, volver");
+    expect(screen.queryByText(/¿Seguro/)).toBeNull();
+    expect(cancelarAction).not.toHaveBeenCalled();
+  });
+
+  it("Sí, cancelar llama a la action y cierra la confirmación", async () => {
+    vi.mocked(cancelarAction).mockResolvedValue({ ok: true });
+    montar();
+    await click("Cancelar pedido");
+    await click("Sí, cancelar");
+    expect(cancelarAction).toHaveBeenCalledWith(7);
+    expect(screen.queryByText(/¿Seguro/)).toBeNull();
+  });
+
+  it("mientras cancela, los dos botones quedan deshabilitados", async () => {
+    let resolver!: (v: { ok: true }) => void;
+    vi.mocked(cancelarAction).mockReturnValue(new Promise((r) => (resolver = r)));
+    montar();
+    await click("Cancelar pedido");
+    await click("Sí, cancelar");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cancelando..." }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "No, volver" }).disabled).toBe(true);
+    await act(async () => resolver({ ok: true }));
+  });
+
+  it("abrir la confirmación borra un error anterior", async () => {
+    vi.mocked(marcarListoAction).mockRejectedValue(new Error("offline"));
+    montar();
+    await click("Ya está lista");
+    await click("Cancelar pedido");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("si cambian los datos del pedido, la confirmación abierta se cierra", async () => {
+    const { rerender } = montar();
+    await click("Cancelar pedido");
+    rerender(<ControlesEstado {...props({ estado: "listo" })} />);
+    expect(screen.queryByText(/¿Seguro/)).toBeNull();
+  });
+});
