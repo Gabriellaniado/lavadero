@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { pedidos, type Estado } from "@/db/schema";
+import { type Estado, pagos, pedidos } from "@/db/schema";
 import { saldoDePedido } from "@/lib/saldo";
 import { requireLavaderoId } from "@/lib/session";
 import { ControlesEstado } from "./ControlesEstado";
@@ -40,6 +40,23 @@ export async function SeccionEstado({ pedidoId }: { pedidoId: number }) {
       ? await saldoDePedido(db, lavaderoId, pedidoId)
       : 0;
 
+  const [pagoVigente] =
+    pedido.estado === "recibido" || pedido.estado === "listo"
+      ? await db
+          .select({ id: pagos.id })
+          .from(pagos)
+          .where(
+            and(
+              eq(pagos.pedidoId, pedidoId),
+              eq(pagos.lavaderoId, lavaderoId),
+              isNull(pagos.anuladoAt),
+            ),
+          )
+          .limit(1)
+      : [];
+
+  const tienePagosVigentes = Boolean(pagoVigente);
+
   return (
     <section
       aria-labelledby="seccion-estado-titulo"
@@ -63,6 +80,7 @@ export async function SeccionEstado({ pedidoId }: { pedidoId: number }) {
         pedidoId={pedido.id}
         estado={pedido.estado}
         saldo={saldo}
+        tienePagosVigentes={tienePagosVigentes}
       />
     </section>
   );

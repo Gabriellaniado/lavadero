@@ -1,7 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { anularPagoAction } from "./actions";
+
+const ERROR_RED = "No se pudo confirmar; revisá el historial antes de reintentar";
 
 export function BotonAnularPago({
   pedidoId,
@@ -10,6 +13,7 @@ export function BotonAnularPago({
   pedidoId: number;
   pagoId: number;
 }) {
+  const router = useRouter();
   const [confirmando, setConfirmando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -17,13 +21,20 @@ export function BotonAnularPago({
   function handleConfirmar() {
     setError(null);
     startTransition(async () => {
-      const resultado = await anularPagoAction(pedidoId, pagoId);
-      if (!resultado.ok) {
-        setError(resultado.mensaje);
+      try {
+        const resultado = await anularPagoAction(pedidoId, pagoId);
+        if (!resultado.ok) {
+          setError(resultado.mensaje);
+          setConfirmando(false);
+          router.refresh();
+          return;
+        }
         setConfirmando(false);
-        return;
+      } catch {
+        setError(ERROR_RED);
+        setConfirmando(false);
+        router.refresh();
       }
-      setConfirmando(false);
     });
   }
 

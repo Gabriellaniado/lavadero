@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { Estado } from "@/db/schema";
 import type { ResultadoAccion } from "@/lib/errors";
 import {
@@ -9,16 +10,40 @@ import {
   marcarListoAction,
 } from "./actions";
 
+const ERROR_RED = "No se pudo confirmar; revisá el historial antes de reintentar";
+const formatoPesos = new Intl.NumberFormat("es-AR");
+
+function formatearPesos(monto: number): string {
+  return `$${formatoPesos.format(monto)}`;
+}
+
 type Props = {
   pedidoId: number;
   estado: Estado;
   saldo: number;
+  tienePagosVigentes: boolean;
 };
 
-export function ControlesEstado({ pedidoId, estado, saldo }: Props) {
+export function ControlesEstado({
+  pedidoId,
+  estado,
+  saldo,
+  tienePagosVigentes,
+}: Props) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [confirmandoCancelar, setConfirmandoCancelar] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const conservarErrorEnRefreshRef = useRef(false);
+
+  useEffect(() => {
+    setConfirmandoCancelar(false);
+    if (conservarErrorEnRefreshRef.current) {
+      conservarErrorEnRefreshRef.current = false;
+      return;
+    }
+    setError(null);
+  }, [estado, saldo, tienePagosVigentes]);
 
   const puedeMarcarListo = estado === "recibido";
   const puedeEntregar = estado === "listo";
@@ -32,13 +57,22 @@ export function ControlesEstado({ pedidoId, estado, saldo }: Props) {
   function ejecutar(accion: (id: number) => Promise<ResultadoAccion>) {
     setError(null);
     startTransition(async () => {
-      const resultado = await accion(pedidoId);
-      if (!resultado.ok) {
-        setError(resultado.mensaje);
+      try {
+        const resultado = await accion(pedidoId);
+        if (!resultado.ok) {
+          setError(resultado.mensaje);
+          setConfirmandoCancelar(false);
+          conservarErrorEnRefreshRef.current = true;
+          router.refresh();
+          return;
+        }
         setConfirmandoCancelar(false);
-        return;
+      } catch {
+        setError(ERROR_RED);
+        setConfirmandoCancelar(false);
+        conservarErrorEnRefreshRef.current = true;
+        router.refresh();
       }
-      setConfirmandoCancelar(false);
     });
   }
 
@@ -73,14 +107,14 @@ export function ControlesEstado({ pedidoId, estado, saldo }: Props) {
               id="motivo-entregar-deshabilitado"
               className="text-xs text-amber-800"
             >
-              No se puede entregar porque falta cobrar ${saldo}.
+              No se puede entregar porque falta cobrar {formatearPesos(saldo)}.
             </p>
           ) : null}
         </div>
       ) : null}
 
       {puedeCancelar ? (
-        confirmandoCancelar ? (
+        confirmandoCancelar && !tienePagosVigentes ? (
           <div
             role="region"
             aria-label="Confirmar cancelación"
@@ -109,17 +143,30 @@ export function ControlesEstado({ pedidoId, estado, saldo }: Props) {
             </div>
           </div>
         ) : (
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={() => {
-              setError(null);
-              setConfirmandoCancelar(true);
-            }}
-            className="w-full rounded-lg border border-red-300 bg-white px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Cancelar
-          </button>
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              disabled={isPending || tienePagosVigentes}
+              aria-describedby={
+                tienePagosVigentes ? "motivo-cancelar-deshabilitado" : undefined
+              }
+              onClick={() => {
+                setError(null);
+                setConfirmandoCancelar(true);
+              }}
+              className="w-full rounded-lg border border-red-300 bg-white px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-500"
+            >
+              Cancelar
+            </button>
+            {tienePagosVigentes ? (
+              <p
+                id="motivo-cancelar-deshabilitado"
+                className="text-xs text-amber-800"
+              >
+                No se puede cancelar porque tiene pagos vigentes.
+              </p>
+            ) : null}
+          </div>
         )
       ) : null}
 
