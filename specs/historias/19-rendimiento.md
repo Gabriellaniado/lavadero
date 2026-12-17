@@ -15,5 +15,5 @@
 
 ### Consultas en paralelo
 - En `/pedidos/[id]`, `/pedidos/[id]/guardado`, `/pedidos/[id]/cobrar` y `/pedidos/[id]/pagos`, el pedido y lo que sólo depende de su id (saldo, pagos, si tiene pagos vigentes) se piden a la vez.
-- Un id inexistente o de otro lavadero sigue dando 404 en las cuatro, no un error 500 (`saldoDePedido` tira `NO_ENCONTRADO`). Un error que no sea ese se propaga.
+- Un id inexistente o de otro lavadero muestra la pantalla de no encontrado (con loading.tsx el status HTTP puede ser 200) en las cuatro, no un error 500 (`saldoDePedido` tira `NO_ENCONTRADO`). Un error que no sea ese se propaga.
 - Ningún cambio de comportamiento visible.

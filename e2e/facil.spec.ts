@@ -74,8 +74,15 @@ test.describe("H16 teléfono compartido", () => {
   });
 });
 
-test("un pedido de otro lavadero da 404", async ({ page }) => {
-  const id = await sembrarPedido(sql, { usuario: "otro-e2e" });
-  const respuesta = await page.goto(`/pedidos/${id}`);
-  expect(respuesta?.status()).toBe(404);
+test("un pedido de otro lavadero muestra la pantalla de no encontrado", async ({ page }) => {
+  const ajeno = { usuario: "otro-e2e", nombre: "Zulma Ajena", telefono: "5493519876543", total: 73519 };
+  const id = await sembrarPedido(sql, ajeno);
+  // Sin aseverar el status: con loading.tsx la respuesta se streamea y puede ser 200.
+  await ir(page, `/pedidos/${id}`);
+  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  // Sobre el HTML entero: tampoco puede viajar en el payload de RSC.
+  const html = await page.content();
+  for (const dato of [ajeno.nombre, ajeno.telefono, String(ajeno.total), "73.519"]) {
+    expect(html).not.toContain(dato);
+  }
 });
