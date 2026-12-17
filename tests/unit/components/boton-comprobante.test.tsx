@@ -16,6 +16,15 @@ describe("BotonComprobante", () => {
     expect(screen.queryByText(/Sin teléfono/)).toBeNull();
   });
 
+  it.each([
+    [undefined, "boton"],
+    ["boton", "boton"],
+    ["link", "link"],
+  ] as const)("con variante %s expone data-variante=%s", (variante, esperada) => {
+    render(<BotonComprobante href={WA} numero={42} variante={variante} />);
+    expect(screen.getByRole("link").getAttribute("data-variante")).toBe(esperada);
+  });
+
   it("sin href no hay botón y dice qué hacer, con el número del pedido", () => {
     const { container } = render(<BotonComprobante href={null} numero={42} />);
     expect(container.querySelector("a, button")).toBeNull();

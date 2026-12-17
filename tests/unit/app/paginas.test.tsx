@@ -356,6 +356,20 @@ describe.each([
   });
 });
 
+describe("un solo botón verde por pantalla", () => {
+  it.each([
+    ["detalle", "recibido", "boton", DetallePage],
+    ["detalle", "listo", "link", DetallePage],
+    ["guardado", "recibido", "boton", GuardadoPage],
+    ["guardado", "listo", "boton", GuardadoPage],
+  ] as const)("%s en %s: el comprobante es %s", async (_pantalla, estado, variante, Page) => {
+    vi.mocked(obtenerPedidoDetalle).mockResolvedValue(detalle({ estado }));
+    render(await Page(props("5")));
+    const link = screen.getByRole("link", { name: "Mandarle el comprobante" });
+    expect(link.getAttribute("data-variante")).toBe(variante);
+  });
+});
+
 describe("lista de pedidos", () => {
   const abrir = async (params: Record<string, string | string[]>) =>
     render(await PedidosPage({ searchParams: Promise.resolve(params) }));

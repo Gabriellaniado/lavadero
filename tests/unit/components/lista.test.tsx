@@ -41,11 +41,11 @@ describe("ListaPedidos", () => {
     expect(container.textContent).not.toContain("Tocá");
   });
 
-  it("cada pedido linkea a su detalle con cliente, teléfono y total", () => {
+  it("cada pedido linkea a su detalle con cliente y total", () => {
     render(<ListaPedidos pedidos={[pedido()]} hayFiltro={false} />);
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/pedidos/8");
-    for (const texto of ["Ana", "5491123456789", "$8.000"]) {
+    for (const texto of ["Ana", "$8.000"]) {
       expect(link.textContent).toContain(texto);
     }
   });
@@ -58,8 +58,8 @@ describe("ListaPedidos", () => {
     expect(within(link).queryByText("A")).toBeNull();
   });
 
-  it("sin teléfono no lo muestra", () => {
-    render(<ListaPedidos pedidos={[pedido({ telefono: null })]} hayFiltro={false} />);
+  it("la tarjeta no muestra el teléfono del cliente", () => {
+    render(<ListaPedidos pedidos={[pedido()]} hayFiltro={false} />);
     expect(screen.getByRole("link").textContent).not.toMatch(/549/);
   });
 
