@@ -2,25 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState, useTransition } from "react";
+import { SelectorMedio } from "@/components/SelectorMedio";
 import type { Medio } from "@/db/schema";
 import { ERROR_RED, formatearPesos } from "../formato";
 import { registrarPagoAction } from "./actions";
 
 type ModoPago = "todo" | "parte";
-
-const OPCIONES_MEDIO: ReadonlyArray<{
-  valor: Medio;
-  etiqueta: string;
-  emoji: string;
-}> = [
-  { valor: "efectivo", etiqueta: "Efectivo", emoji: "💵" },
-  {
-    valor: "transferencia",
-    etiqueta: "Transferencia / Mercado Pago",
-    emoji: "📱",
-  },
-  { valor: "tarjeta", etiqueta: "Tarjeta", emoji: "💳" },
-];
 
 export function FormularioPago({
   pedidoId,
@@ -178,42 +165,7 @@ export function FormularioPago({
         ) : null}
       </fieldset>
 
-      <fieldset className="space-y-3">
-        <legend className="text-base font-semibold text-neutral-900">
-          ¿Cómo pagó?
-        </legend>
-
-        <div className="space-y-2.5">
-          {OPCIONES_MEDIO.map((opcion) => {
-            const seleccionado = medio === opcion.valor;
-            return (
-              <label
-                key={opcion.valor}
-                className={`flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3.5 transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.98] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-700 motion-reduce:transition-none motion-reduce:active:scale-100 ${
-                  seleccionado
-                    ? "border-sky-700 bg-sky-50/70 text-sky-950"
-                    : "border-neutral-200 bg-white text-neutral-800 hover:border-neutral-300"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="medio"
-                  value={opcion.valor}
-                  checked={seleccionado}
-                  onChange={() => setMedio(opcion.valor)}
-                  className="sr-only"
-                />
-                <span aria-hidden="true" className="text-2xl leading-none">
-                  {opcion.emoji}
-                </span>
-                <span className="text-base font-semibold leading-tight">
-                  {opcion.etiqueta}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      <SelectorMedio value={medio} onChange={setMedio} />
 
       {error ? (
         <p

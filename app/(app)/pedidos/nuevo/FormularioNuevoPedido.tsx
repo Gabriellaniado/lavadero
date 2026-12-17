@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { SelectorMedio } from "@/components/SelectorMedio";
+import type { Medio } from "@/db/schema";
 import { crearPedidoAction, type EstadoCrearPedido } from "./actions";
 
 export function FormularioNuevoPedido() {
@@ -12,6 +14,10 @@ export function FormularioNuevoPedido() {
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [total, setTotal] = useState("");
+  const [senia, setSenia] = useState("");
+  const [medio, setMedio] = useState<Medio | null>(null);
+
+  const mostrarMedios = senia.trim().length > 0;
 
   return (
     <form action={formAction} className="space-y-5">
@@ -75,6 +81,41 @@ export function FormularioNuevoPedido() {
           className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg tabular-nums text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
         />
       </div>
+
+      <div className="space-y-1.5">
+        <label
+          htmlFor="senia"
+          className="block text-base font-semibold text-neutral-900"
+        >
+          Seña ($){" "}
+          <span className="font-normal text-neutral-500">(opcional)</span>
+        </label>
+        <input
+          id="senia"
+          name="senia"
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          value={senia}
+          onChange={(e) => {
+            const valor = e.target.value;
+            setSenia(valor);
+            if (valor.trim().length === 0) {
+              setMedio(null);
+            }
+          }}
+          placeholder="Ej: 2.000"
+          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg tabular-nums text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+        />
+      </div>
+
+      {mostrarMedios ? (
+        <SelectorMedio
+          value={medio}
+          onChange={setMedio}
+          legend="¿Cómo pagó la seña?"
+        />
+      ) : null}
 
       {state && !state.ok ? (
         <p

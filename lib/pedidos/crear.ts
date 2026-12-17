@@ -1,7 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { clientes, lavaderos, pedidos } from "@/db/schema";
+import { clientes, lavaderos, type Medio, pedidos } from "@/db/schema";
 import { ErrorDominio } from "@/lib/errors";
+import { registrarPagoEnTx, validarDatosPago } from "@/lib/pagos";
 import { normalizarTelefono } from "@/lib/telefono";
 
 const MAX_INT4 = 2147483647;
@@ -13,7 +14,12 @@ function normalizarNombre(valor: string): string {
 export async function crearPedido(
   db: Db,
   lavaderoId: number,
-  datos: { nombre: string; telefono?: string; total: number },
+  datos: {
+    nombre: string;
+    telefono?: string;
+    total: number;
+    senia?: { monto: number; medio: Medio };
+  },
 ): Promise<{ id: number; numero: number }> {
   return db.transaction(async (tx) => {
     const [lavadero] = await tx
@@ -37,6 +43,13 @@ export async function crearPedido(
       datos.total > MAX_INT4
     ) {
       throw new ErrorDominio("DATOS_INVALIDOS");
+    }
+
+    if (datos.senia !== undefined) {
+      validarDatosPago(datos.senia);
+      if (datos.senia.monto > datos.total) {
+        throw new ErrorDominio("SUPERA_SALDO");
+      }
     }
 
     const telefonoRaw = datos.telefono?.trim() ?? "";
@@ -109,6 +122,10 @@ export async function crearPedido(
         estado: "recibido",
       })
       .returning({ id: pedidos.id, numero: pedidos.numero });
+
+    if (datos.senia !== undefined) {
+      await registrarPagoEnTx(tx, lavaderoId, creado.id, datos.senia);
+    }
 
     return { id: creado.id, numero: creado.numero };
   });

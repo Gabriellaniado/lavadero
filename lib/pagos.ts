@@ -1,10 +1,59 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { type Medio, medioEnum, pagos, pedidos } from "@/db/schema";
+import { type Medio, pagos, pedidos } from "@/db/schema";
 import { ErrorDominio } from "@/lib/errors";
+import { esMedioValido } from "@/lib/medios";
 import { saldoDePedido } from "@/lib/saldo";
 
-const MEDIOS_VALIDOS: ReadonlySet<string> = new Set(medioEnum.enumValues);
+export function validarDatosPago(datos: { monto: number; medio: Medio }): void {
+  if (
+    !Number.isInteger(datos.monto) ||
+    datos.monto <= 0 ||
+    !esMedioValido(datos.medio)
+  ) {
+    throw new ErrorDominio("DATOS_INVALIDOS");
+  }
+}
+
+export async function registrarPagoEnTx(
+  tx: Db,
+  lavaderoId: number,
+  pedidoId: number,
+  datos: { monto: number; medio: Medio },
+): Promise<{ id: number }> {
+  const [pedido] = await tx
+    .select({ id: pedidos.id, estado: pedidos.estado })
+    .from(pedidos)
+    .where(and(eq(pedidos.id, pedidoId), eq(pedidos.lavaderoId, lavaderoId)))
+    .for("update");
+
+  if (!pedido) {
+    throw new ErrorDominio("NO_ENCONTRADO");
+  }
+
+  validarDatosPago(datos);
+
+  if (pedido.estado === "cancelado") {
+    throw new ErrorDominio("PEDIDO_CANCELADO");
+  }
+
+  const saldo = await saldoDePedido(tx, lavaderoId, pedidoId);
+  if (datos.monto > saldo) {
+    throw new ErrorDominio("SUPERA_SALDO");
+  }
+
+  const [creado] = await tx
+    .insert(pagos)
+    .values({
+      lavaderoId,
+      pedidoId,
+      monto: datos.monto,
+      medio: datos.medio,
+    })
+    .returning({ id: pagos.id });
+
+  return { id: creado.id };
+}
 
 export async function registrarPago(
   db: Db,
@@ -12,46 +61,9 @@ export async function registrarPago(
   pedidoId: number,
   datos: { monto: number; medio: Medio },
 ): Promise<{ id: number }> {
-  return db.transaction(async (tx) => {
-    const [pedido] = await tx
-      .select({ id: pedidos.id, estado: pedidos.estado })
-      .from(pedidos)
-      .where(and(eq(pedidos.id, pedidoId), eq(pedidos.lavaderoId, lavaderoId)))
-      .for("update");
-
-    if (!pedido) {
-      throw new ErrorDominio("NO_ENCONTRADO");
-    }
-
-    if (
-      !Number.isInteger(datos.monto) ||
-      datos.monto <= 0 ||
-      !MEDIOS_VALIDOS.has(datos.medio)
-    ) {
-      throw new ErrorDominio("DATOS_INVALIDOS");
-    }
-
-    if (pedido.estado === "cancelado") {
-      throw new ErrorDominio("PEDIDO_CANCELADO");
-    }
-
-    const saldo = await saldoDePedido(tx, lavaderoId, pedidoId);
-    if (datos.monto > saldo) {
-      throw new ErrorDominio("SUPERA_SALDO");
-    }
-
-    const [creado] = await tx
-      .insert(pagos)
-      .values({
-        lavaderoId,
-        pedidoId,
-        monto: datos.monto,
-        medio: datos.medio,
-      })
-      .returning({ id: pagos.id });
-
-    return { id: creado.id };
-  });
+  return db.transaction((tx) =>
+    registrarPagoEnTx(tx, lavaderoId, pedidoId, datos),
+  );
 }
 
 export async function anularPago(
