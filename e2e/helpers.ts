@@ -7,7 +7,7 @@ import { assertE2e } from "./env";
 export async function limpiarBase(sql: Sql): Promise<void> {
   const [fila] = await sql<{ nombre: string }[]>`select current_database() as nombre`;
   assertE2e(fila?.nombre ?? "");
-  await sql`TRUNCATE pagos, pedidos, clientes RESTART IDENTITY`;
+  await sql`TRUNCATE pagos, pedidos, clientes, sesiones, intentos_login RESTART IDENTITY`;
 }
 
 type Semilla = {

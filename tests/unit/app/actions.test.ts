@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { crearPedidoAction } from "@/app/(app)/pedidos/nuevo/actions";
 import { iniciarSesion } from "@/app/login/actions";
@@ -24,9 +25,12 @@ import { anularPago, registrarPago } from "@/lib/pagos";
 import { crearPedido } from "@/lib/pedidos/crear";
 import { cancelar, entregar, marcarListo } from "@/lib/pedidos/estado";
 import { getSession, requireLavaderoId } from "@/lib/session";
+import { crearSesion, revocarSesion } from "@/lib/sesiones";
 import { fakeDb } from "../helpers/fakeDb";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
+vi.mock("@/lib/sesiones", () => ({ crearSesion: vi.fn(), revocarSesion: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
@@ -37,7 +41,7 @@ vi.mock("@/lib/session", () => ({
   requireLavaderoId: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({ autenticar: vi.fn() }));
-vi.mock("@/lib/intentos-login", () => ({ registrarIntento: vi.fn(async () => true), limpiarIntentos: vi.fn() }));
+vi.mock("@/lib/intentos-login", () => ({ registrarIntento: vi.fn(async () => true), registrarExito: vi.fn() }));
 vi.mock("@/lib/pagos", () => ({ anularPago: vi.fn(), registrarPago: vi.fn() }));
 vi.mock("@/lib/pedidos/crear", () => ({
   crearPedido: vi.fn(),
@@ -61,6 +65,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getDb).mockReturnValue(db);
   vi.mocked(requireLavaderoId).mockResolvedValue(1);
+  vi.mocked(headers).mockResolvedValue(new Headers() as never);
 });
 
 describe.each([
@@ -254,20 +259,43 @@ describe("iniciarSesion", () => {
 
   it("credenciales correctas: guarda el lavadero en la sesión y redirige", async () => {
     vi.mocked(autenticar).mockResolvedValue({ lavaderoId: 8 });
-    const session = { lavaderoId: undefined as number | undefined, save: vi.fn() };
+    vi.mocked(crearSesion).mockResolvedValue("sesion-nueva");
+    const session = { lavaderoId: undefined as number | undefined, sesionId: undefined as string | undefined, save: vi.fn() };
     vi.mocked(getSession).mockResolvedValue(session as never);
     await expect(iniciarSesion(null, form({ usuario: "ana", password: "bien" }))).rejects.toThrow("REDIRECT:/pedidos");
+    expect(crearSesion).toHaveBeenCalledExactlyOnceWith(db, 8, expect.any(Date));
     expect(session.lavaderoId).toBe(8);
+    expect(session.sesionId).toBe("sesion-nueva");
     expect(session.save).toHaveBeenCalledOnce();
   });
 });
 
 describe("cerrarSesion", () => {
-  it("destruye la sesión y redirige a /login", async () => {
+  it("revoca la sesión antes de destruir la cookie y redirige a /login", async () => {
     const destroy = vi.fn();
-    vi.mocked(getSession).mockResolvedValue({ destroy } as never);
+    vi.mocked(getSession).mockResolvedValue({ lavaderoId: 1, sesionId: "s1", destroy } as never);
     await expect(cerrarSesion()).rejects.toThrow("REDIRECT:/login");
+    expect(revocarSesion).toHaveBeenCalledExactlyOnceWith(db, "s1");
     expect(destroy).toHaveBeenCalledOnce();
+    expect(vi.mocked(revocarSesion).mock.invocationCallOrder[0]).toBeLessThan(
+      destroy.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("cookie sin sesionId: no revoca nada, destruye y redirige", async () => {
+    const destroy = vi.fn();
+    vi.mocked(getSession).mockResolvedValue({ lavaderoId: 1, destroy } as never);
+    await expect(cerrarSesion()).rejects.toThrow("REDIRECT:/login");
+    expect(revocarSesion).not.toHaveBeenCalled();
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+
+  it("si la revocación falla, el error se propaga y la cookie no se destruye", async () => {
+    const destroy = vi.fn();
+    vi.mocked(getSession).mockResolvedValue({ sesionId: "s1", destroy } as never);
+    vi.mocked(revocarSesion).mockRejectedValue(new Error("conexión"));
+    await expect(cerrarSesion()).rejects.toThrow("conexión");
+    expect(destroy).not.toHaveBeenCalled();
   });
 });
 

@@ -32,7 +32,7 @@ describe("proxy", () => {
     expect(r.headers.get("location")).toBe("http://localhost/pedidos");
   });
 
-  it.each(["/pedidos", "/caja"])("con sesión, %s pasa", async (path) => {
+  it.each(["/pedidos", "/caja", "/sesion-vencida"])("con sesión, %s pasa", async (path) => {
     const r = await pedir(path, 1);
     expect(r.headers.get("x-middleware-next")).toBe("1");
   });

@@ -1,8 +1,10 @@
+import { headers } from "next/headers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { iniciarSesion } from "@/app/login/actions";
 import { getDb } from "@/db/client";
 import { autenticar } from "@/lib/auth";
-import { limpiarIntentos, registrarIntento } from "@/lib/intentos-login";
+import { registrarExito, registrarIntento } from "@/lib/intentos-login";
+import { crearSesion } from "@/lib/sesiones";
 import { getSession } from "@/lib/session";
 
 vi.mock("next/navigation", () => ({
@@ -14,8 +16,12 @@ vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ autenticar: vi.fn() }));
 vi.mock("@/lib/intentos-login", () => ({
   registrarIntento: vi.fn(),
-  limpiarIntentos: vi.fn(),
+  registrarExito: vi.fn(),
 }));
+vi.mock("next/headers", () => ({ headers: vi.fn() }));
+vi.mock("@/lib/sesiones", () => ({ crearSesion: vi.fn() }));
+
+const IP = "203.0.113.7";
 
 const db = {} as ReturnType<typeof getDb>;
 const entrar = (usuario = "demo", password = "secreta") => {
@@ -29,6 +35,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getDb).mockReturnValue(db);
   vi.mocked(registrarIntento).mockResolvedValue(true);
+  vi.mocked(headers).mockResolvedValue(new Headers({ "x-real-ip": IP }) as never);
+  vi.mocked(crearSesion).mockResolvedValue("s1");
   vi.mocked(getSession).mockResolvedValue({ save: vi.fn() } as never);
 });
 
@@ -36,7 +44,7 @@ describe("iniciarSesion: límite de intentos", () => {
   it("registra el intento antes de autenticar", async () => {
     vi.mocked(autenticar).mockResolvedValue(null);
     await entrar();
-    expect(registrarIntento).toHaveBeenCalledExactlyOnceWith(db, "demo", expect.any(Date));
+    expect(registrarIntento).toHaveBeenCalledExactlyOnceWith(db, "demo", IP, expect.any(Date));
     expect(autenticar).toHaveBeenCalledOnce();
     expect(vi.mocked(registrarIntento).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(autenticar).mock.invocationCallOrder[0],
@@ -58,13 +66,24 @@ describe("iniciarSesion: límite de intentos", () => {
     vi.mocked(autenticar).mockResolvedValue(null);
     expect(await entrar()).toEqual({ error: "Usuario o contraseña incorrectos." });
     expect(registrarIntento).toHaveBeenCalled();
-    expect(limpiarIntentos).not.toHaveBeenCalled();
+    expect(registrarExito).not.toHaveBeenCalled();
+    expect(crearSesion).not.toHaveBeenCalled();
   });
 
-  it("login bueno: limpia el contador y redirige", async () => {
+  it("login bueno: registra el éxito de usuario + IP y redirige", async () => {
     vi.mocked(autenticar).mockResolvedValue({ lavaderoId: 1 });
     await expect(entrar()).rejects.toThrow("REDIRECT:/pedidos");
-    expect(limpiarIntentos).toHaveBeenCalledExactlyOnceWith(db, "demo");
+    expect(registrarExito).toHaveBeenCalledExactlyOnceWith(db, "demo", IP);
+  });
+
+  it("login bueno: crea la sesión y la cookie lleva lavaderoId y sesionId", async () => {
+    vi.mocked(autenticar).mockResolvedValue({ lavaderoId: 1 });
+    const session = { save: vi.fn() };
+    vi.mocked(getSession).mockResolvedValue(session as never);
+    await expect(entrar()).rejects.toThrow("REDIRECT:/pedidos");
+    expect(crearSesion).toHaveBeenCalledExactlyOnceWith(db, 1, expect.any(Date));
+    expect(session).toMatchObject({ lavaderoId: 1, sesionId: "s1" });
+    expect(session.save).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -97,7 +116,7 @@ describe("iniciarSesion: límite de intentos", () => {
   ])("%s: sigue el flujo normal", async (_caso, usuario, password) => {
     vi.mocked(autenticar).mockResolvedValue({ lavaderoId: 1 });
     await expect(entrar(usuario, password)).rejects.toThrow("REDIRECT:/pedidos");
-    expect(registrarIntento).toHaveBeenCalledExactlyOnceWith(db, usuario, expect.any(Date));
+    expect(registrarIntento).toHaveBeenCalledExactlyOnceWith(db, usuario, IP, expect.any(Date));
     expect(autenticar).toHaveBeenCalledExactlyOnceWith(db, usuario, password);
     expect(getSession).toHaveBeenCalledOnce();
   });
