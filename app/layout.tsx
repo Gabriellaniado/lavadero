@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
@@ -13,6 +13,10 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Lavadero",
   description: "Gestión de pedidos y cobros para lavaderos de ropa",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b2a30",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

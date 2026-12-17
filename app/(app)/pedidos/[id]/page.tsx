@@ -168,7 +168,11 @@ export default async function DetallePedidoPage({
       />
 
       {puedeMandarComprobante ? (
-        <BotonComprobante href={comprobanteHref} numero={pedido.numero} />
+        <BotonComprobante
+          href={comprobanteHref}
+          numero={pedido.numero}
+          variante={pedido.estado === "listo" ? "link" : "boton"}
+        />
       ) : null}
     </div>
   );

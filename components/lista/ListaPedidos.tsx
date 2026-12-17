@@ -61,11 +61,6 @@ export function ListaPedidos({ pedidos, hayFiltro, verMasHref }: Props) {
                     {ETIQUETA_ESTADO[pedido.estado]} ·{" "}
                     {haceCuanto(pedido.createdAt, ahora)}
                   </p>
-                  {pedido.telefono ? (
-                    <p className="mt-0.5 truncate text-xs tabular-nums text-secundario">
-                      {pedido.telefono}
-                    </p>
-                  ) : null}
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-end justify-between gap-2">

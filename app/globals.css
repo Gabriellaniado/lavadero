@@ -6,20 +6,21 @@
 }
 
 @theme {
-  --color-fondo: #e8f6f5;
-  --color-tinta: #0f3d46;
+  --color-fondo: #f4f5f5;
+  --color-tinta: #0b2a30;
   --color-accion: #0d7c86;
+  --color-whatsapp: #137a3d;
   --color-superficie: #ffffff;
-  --color-secundario: #5d7b80;
+  --color-secundario: #42585c;
   --color-burbuja-claro: #d5f1f0;
   --color-burbuja-oscuro: #9fdedd;
   --color-numero: #0a5f67;
   --color-deuda: #a33a1d;
   --color-pagado: #1d7a4a;
 
-  --shadow-suave: 0 4px 14px rgba(13, 124, 134, 0.12);
-  --shadow-tarjeta: 0 6px 18px rgba(13, 124, 134, 0.12);
-  --shadow-barra: 0 -4px 18px rgba(13, 124, 134, 0.12);
+  --shadow-suave: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-tarjeta: 0 1px 4px rgba(0, 0, 0, 0.09);
+  --shadow-barra: 0 -1px 6px rgba(0, 0, 0, 0.08);
 
   --radius-tarjeta: 28px;
 }
