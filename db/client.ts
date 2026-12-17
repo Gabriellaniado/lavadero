@@ -20,7 +20,7 @@ export function getDb(): Db {
     throw new Error("DATABASE_URL no está configurada");
   }
 
-  const client = postgres(url);
+  const client = postgres(url, { prepare: false, max: 5, idle_timeout: 20 });
   const db = drizzle(client, { schema });
   globalForDb.__lavaderoDb = db;
   return db;
