@@ -134,7 +134,7 @@ export default async function DetallePedidoPage({
           ) : (
             <section
               aria-label="Saldo del pedido"
-              className="flex items-center justify-center gap-2.5 rounded-tarjeta border border-pagado/25 bg-superficie px-5 py-4 text-pagado shadow-tarjeta"
+              className="flex items-center justify-center gap-2.5 px-5 py-4 text-pagado"
             >
               <span
                 aria-hidden="true"
