@@ -51,7 +51,10 @@ describe("autenticar", () => {
 });
 
 describe("cajaDelDia", () => {
-  it.each(["", "hoy", "2026-3-1", "2026-02-30", "2026-13-01", "0026-01-01"])(
+  it.each([
+    "", "hoy", "2026-3-1", "2026-02-30", "2026-02-29", "2026-04-31", "2026-13-01",
+    "2026-00-10", "2026-12-00", "0026-01-01", "16/12/2026", "2026-12-16T00:00",
+  ])(
     "rechaza la fecha %j sin consultar",
     async (fecha) => {
       const f = fakeDb([]);
@@ -60,13 +63,17 @@ describe("cajaDelDia", () => {
     },
   );
 
-  it("usa el día calendario de Argentina (03:00Z a 03:00Z) y filtra por lavadero", async () => {
+  it.each([
+    ["2026-12-31", "2026-12-31", "2027-01-01"],
+    ["2026-02-28", "2026-02-28", "2026-03-01"],
+    ["2028-02-29", "2028-02-29", "2028-03-01"],
+  ])("%s va de %s a %s a las 03:00Z (día argentino) y filtra por lavadero", async (fecha, desde, hasta) => {
     const f = fakeDb([[], [{ total: 0 }], [{ pagado: 0 }]]);
-    await cajaDelDia(f.db, 9, "2026-12-31");
+    await cajaDelDia(f.db, 9, fecha);
     const { params } = f.where(0);
     expect(params).toContain(9);
-    expect(params).toContain("2026-12-31T03:00:00.000Z");
-    expect(params).toContain("2027-01-01T03:00:00.000Z");
+    expect(params).toContain(`${desde}T03:00:00.000Z`);
+    expect(params).toContain(`${hasta}T03:00:00.000Z`);
   });
 
   it("suma por medio, con 0 en los medios sin pagos", async () => {
@@ -123,11 +130,24 @@ describe("registrarPago", () => {
     [{ monto: 1.5, medio: "efectivo" }],
     [{ monto: 0, medio: "efectivo" }],
     [{ monto: -3, medio: "efectivo" }],
+    [{ monto: NaN, medio: "efectivo" }],
+    [{ monto: Infinity, medio: "efectivo" }],
     [{ monto: 1000, medio: "cheque" }],
   ])("datos inválidos %j no escriben", async (malos) => {
     const f = fakeDb([pedido]);
     await expect(registrarPago(f.db, 1, 2, malos as typeof datos)).rejects.toEqual(conCodigo("DATOS_INVALIDOS"));
     expect(escrituras(f)).toEqual([]);
+  });
+
+  it("pedido ajeno con monto inválido: NO_ENCONTRADO antes que DATOS_INVALIDOS", async () => {
+    await expect(
+      registrarPago(fakeDb([[]]).db, 1, 2, { monto: 0, medio: "efectivo" }),
+    ).rejects.toEqual(conCodigo("NO_ENCONTRADO"));
+  });
+
+  it("pedido cancelado con monto inválido: DATOS_INVALIDOS antes que PEDIDO_CANCELADO", async () => {
+    const f = fakeDb([[{ id: 2, estado: "cancelado" }]]);
+    await expect(registrarPago(f.db, 1, 2, { monto: -1, medio: "efectivo" })).rejects.toEqual(conCodigo("DATOS_INVALIDOS"));
   });
 
   it("pedido cancelado: PEDIDO_CANCELADO", async () => {
@@ -142,8 +162,8 @@ describe("registrarPago", () => {
     expect(escrituras(f)).toEqual([]);
   });
 
-  it("monto igual al saldo se inserta", async () => {
-    const f = fakeDb([pedido, [{ total: 1000 }], [{ pagado: 0 }], [{ id: 33 }]]);
+  it.each(["listo", "entregado"])("pedido %s: monto igual al saldo se inserta", async (estado) => {
+    const f = fakeDb([[{ id: 2, estado }], [{ total: 1000 }], [{ pagado: 0 }], [{ id: 33 }]]);
     expect(await registrarPago(f.db, 1, 2, datos)).toEqual({ id: 33 });
     expect(escrituras(f)[0].metodos.values).toEqual([
       { lavaderoId: 1, pedidoId: 2, monto: 1000, medio: "efectivo" },
@@ -241,12 +261,58 @@ describe("crearPedido", () => {
     [{ nombre: "   ", total: 10 }],
     [{ nombre: "Ana", total: 0 }],
     [{ nombre: "Ana", total: 1.5 }],
+    [{ nombre: "Ana", total: -100 }],
+    [{ nombre: "Ana", total: NaN }],
+    [{ nombre: "Ana", total: Infinity }],
+    [{ nombre: "", total: 10 }],
     [{ nombre: "Ana", total: 2147483648 }],
     [{ nombre: "Ana", total: 10, telefono: "123" }],
   ])("datos inválidos %j no escriben", async (datos) => {
     const f = fakeDb([lav]);
     await expect(crearPedido(f.db, 1, datos)).rejects.toEqual(conCodigo("DATOS_INVALIDOS"));
     expect(escrituras(f)).toEqual([]);
+  });
+
+  it.each([
+    [{ monto: 0, medio: "efectivo" }, "DATOS_INVALIDOS"],
+    [{ monto: -1, medio: "efectivo" }, "DATOS_INVALIDOS"],
+    [{ monto: 1.5, medio: "efectivo" }, "DATOS_INVALIDOS"],
+    [{ monto: NaN, medio: "efectivo" }, "DATOS_INVALIDOS"],
+    [{ monto: 1000 }, "DATOS_INVALIDOS"],
+    [{ monto: 1000, medio: "" }, "DATOS_INVALIDOS"],
+    [{ monto: 1000, medio: "cheque" }, "DATOS_INVALIDOS"],
+    [{ monto: 8001, medio: "efectivo" }, "SUPERA_SALDO"],
+  ])("seña %j: %s y no escribe", async (senia, codigo) => {
+    const f = fakeDb([lav]);
+    await expect(
+      crearPedido(f.db, 1, { nombre: "Ana", total: 8000, senia: senia as { monto: number; medio: Medio } }),
+    ).rejects.toEqual(conCodigo(codigo));
+    expect(escrituras(f)).toEqual([]);
+  });
+
+  it.each([3000, 8000])("seña válida de %i inserta el pago del pedido creado", async (monto) => {
+    const f = fakeDb([
+      lav, [{ id: 40 }], [{ maxNumero: 0 }], [{ id: 90, numero: 1 }],
+      [{ id: 90, estado: "recibido" }], [{ total: 8000 }], [{ pagado: 0 }], [{ id: 5 }],
+    ]);
+    await crearPedido(f.db, 1, { nombre: "Ana", total: 8000, senia: { monto, medio: "tarjeta" } });
+    expect(escrituras(f).at(-1)?.metodos.values).toEqual([
+      { lavaderoId: 1, pedidoId: 90, monto, medio: "tarjeta" },
+    ]);
+  });
+
+  it.each(["Juan", "Ana María"])("teléfono conocido con otro nombre (%s) crea otro cliente", async (nombre) => {
+    const f = fakeDb([lav, [{ id: 12, nombre: "Ana" }], [{ id: 42 }], [{ maxNumero: 3 }], [{ id: 92, numero: 4 }]]);
+    await crearPedido(f.db, 1, { nombre, telefono: "11 2345-6789", total: 10 });
+    expect(escrituras(f)[0].metodos.values).toEqual([{ lavaderoId: 1, nombre, telefono: "5491123456789" }]);
+    expect(escrituras(f)[1].metodos.values[0]).toMatchObject({ clienteId: 42 });
+  });
+
+  it("el nombre se compara sin mayúsculas, también con acentos", async () => {
+    const f = fakeDb([lav, [{ id: 12, nombre: "José Núñez" }], [{ maxNumero: 3 }], [{ id: 92, numero: 4 }]]);
+    await crearPedido(f.db, 1, { nombre: "  JOSÉ NÚÑEZ ", telefono: "11 2345-6789", total: 10 });
+    expect(escrituras(f)).toHaveLength(1);
+    expect(escrituras(f)[0].metodos.values[0]).toMatchObject({ clienteId: 12 });
   });
 
   it.each([undefined, "", "   "])("teléfono %j crea un cliente sin teléfono", async (telefono) => {

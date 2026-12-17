@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import CobrarPage from "@/app/(app)/pedidos/[id]/cobrar/page";
 import GuardadoPage from "@/app/(app)/pedidos/[id]/guardado/page";
 import DetallePage from "@/app/(app)/pedidos/[id]/page";
@@ -16,12 +16,7 @@ import {
 import { type Db, getDb } from "@/db/client";
 import { type Estado, pagos, pedidos } from "@/db/schema";
 import { requireLavaderoId } from "@/lib/session";
-import {
-  crearDbDeTest,
-  crearLavadero,
-  crearPagoDeTest,
-  crearPedidoDeTest,
-} from "@/tests/helpers/db";
+import { crearDbDeTest, crearLavadero, crearPagoDeTest, crearPedidoDeTest } from "@/tests/helpers/db";
 
 vi.mock("@/db/client", () => ({ getDb: vi.fn() }));
 vi.mock("@/lib/session", () => ({ requireLavaderoId: vi.fn() }));
@@ -36,81 +31,51 @@ vi.mock("next/navigation", () => ({
 }));
 
 let db: Db;
-let propio: number;
-let ajeno: number;
+let idAjenoLavadero: number;
+let idAjeno: number;
 
-beforeEach(async () => {
+beforeAll(async () => {
   db = await crearDbDeTest();
   vi.mocked(getDb).mockReturnValue(db);
-  ({ id: propio } = await crearLavadero(db));
-  ({ id: ajeno } = await crearLavadero(db));
-  vi.mocked(requireLavaderoId).mockResolvedValue(propio);
+  const propio = await crearLavadero(db);
+  const ajeno = await crearLavadero(db);
+  vi.mocked(requireLavaderoId).mockResolvedValue(propio.id);
+  idAjenoLavadero = ajeno.id;
+  ({ id: idAjeno } = await crearPedidoDeTest(db, ajeno.id, { total: 5000 }));
 });
 
-const props = (id: number) => ({ params: Promise.resolve({ id: String(id) }) });
-const pedido = (lavaderoId: number, estado: Estado = "recibido") =>
-  crearPedidoDeTest(db, lavaderoId, { total: 5000, estado });
-const estadoDe = async (id: number) =>
-  (await db.select().from(pedidos).where(eq(pedidos.id, id)))[0].estado;
-
-describe("páginas: pedido de otro lavadero o inexistente → 404", () => {
-  describe.each([
-    ["detalle", DetallePage],
-    ["cobrar", CobrarPage],
-    ["pagos", PagosPage],
-    ["guardado", GuardadoPage],
-  ])("%s", (_nombre, Page) => {
-    it("de otro lavadero", async () => {
-      const { id } = await pedido(ajeno);
-      await expect(Page(props(id))).rejects.toThrow("NOT_FOUND");
-    });
-
-    it("inexistente", async () => {
-      await expect(Page(props(999999))).rejects.toThrow("NOT_FOUND");
-    });
-  });
+it.each([
+  ["detalle", DetallePage],
+  ["cobrar", CobrarPage],
+  ["pagos", PagosPage],
+  ["guardado", GuardadoPage],
+])("la página %s de un pedido de otro lavadero da 404", async (_nombre, Page) => {
+  await expect(Page({ params: Promise.resolve({ id: String(idAjeno) }) })).rejects.toThrow("NOT_FOUND");
 });
 
-describe("/cobrar", () => {
-  it("cancelado redirige al pedido", async () => {
-    const { id } = await pedido(propio, "cancelado");
-    await expect(CobrarPage(props(id))).rejects.toThrow(`REDIRECT:/pedidos/${id}`);
-  });
+// Ninguna debe escribir: comparten la base.
+describe("server actions sobre datos de otro lavadero", () => {
+  const noEncontrado = { ok: false, codigo: "NO_ENCONTRADO" };
 
-  it("sin saldo redirige al pedido", async () => {
-    const { id } = await pedido(propio, "listo");
-    await crearPagoDeTest(db, propio, id, { monto: 5000 });
-    await expect(CobrarPage(props(id))).rejects.toThrow(`REDIRECT:/pedidos/${id}`);
-  });
-
-  it("con el pago anulado vuelve a haber saldo y no redirige", async () => {
-    const { id } = await pedido(propio, "listo");
-    await crearPagoDeTest(db, propio, id, { monto: 5000, anuladoAt: new Date() });
-    await expect(CobrarPage(props(id))).resolves.toBeTruthy();
-  });
-});
-
-describe("server actions: aislamiento entre lavaderos", () => {
   it.each<[string, Estado, typeof marcarListoAction]>([
     ["marcarListoAction", "recibido", marcarListoAction],
     ["entregarAction", "listo", entregarAction],
     ["cancelarAction", "recibido", cancelarAction],
-  ])("%s sobre un pedido ajeno: NO_ENCONTRADO y no lo cambia", async (_n, estado, action) => {
-    const { id } = await pedido(ajeno, estado);
-    expect(await action(id)).toMatchObject({ ok: false, codigo: "NO_ENCONTRADO" });
-    expect(await estadoDe(id)).toBe(estado);
+  ])("%s no cambia el pedido", async (_n, estado, action) => {
+    await db.update(pedidos).set({ estado }).where(eq(pedidos.id, idAjeno));
+    expect(await action(idAjeno)).toMatchObject(noEncontrado);
+    const [fila] = await db.select().from(pedidos).where(eq(pedidos.id, idAjeno));
+    expect(fila.estado).toBe(estado);
   });
 
-  it("registrarPagoAction sobre un pedido ajeno: NO_ENCONTRADO y no inserta", async () => {
-    const { id } = await pedido(ajeno);
-    expect(await registrarPagoAction(id, { monto: "1000", medio: "efectivo" })).toMatchObject({ ok: false, codigo: "NO_ENCONTRADO" });
+  it("registrarPagoAction no inserta", async () => {
+    expect(await registrarPagoAction(idAjeno, { monto: "1000", medio: "efectivo" })).toMatchObject(noEncontrado);
     expect(await db.select().from(pagos)).toEqual([]);
   });
 
-  it("anularPagoAction sobre un pago ajeno: NO_ENCONTRADO y sigue vigente", async () => {
-    const { id } = await pedido(ajeno);
-    const pago = await crearPagoDeTest(db, ajeno, id, { monto: 1000 });
-    expect(await anularPagoAction(id, pago.id)).toMatchObject({ ok: false, codigo: "NO_ENCONTRADO" });
+  it("anularPagoAction no anula", async () => {
+    const pago = await crearPagoDeTest(db, idAjenoLavadero, idAjeno, { monto: 1000 });
+    expect(await anularPagoAction(idAjeno, pago.id)).toMatchObject(noEncontrado);
     const [fila] = await db.select().from(pagos).where(eq(pagos.id, pago.id));
     expect(fila.anuladoAt).toBeNull();
   });

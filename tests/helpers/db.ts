@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { eq, sql } from "drizzle-orm";
@@ -9,64 +8,13 @@ import * as schema from "@/db/schema";
 import type { Estado, Medio } from "@/db/schema";
 import { hashPassword } from "@/lib/password";
 
-const FALLBACK_SCHEMA_SQL = `
-CREATE TYPE "public"."estado" AS ENUM('recibido', 'listo', 'entregado', 'cancelado');
-CREATE TYPE "public"."medio" AS ENUM('efectivo', 'transferencia', 'mercado_pago', 'tarjeta');
-
-CREATE TABLE "lavaderos" (
-  "id" serial PRIMARY KEY NOT NULL,
-  "nombre" text NOT NULL,
-  "usuario" text NOT NULL,
-  "password_hash" text NOT NULL,
-  CONSTRAINT "lavaderos_usuario_unique" UNIQUE("usuario")
-);
-
-CREATE TABLE "clientes" (
-  "id" serial PRIMARY KEY NOT NULL,
-  "lavadero_id" integer NOT NULL REFERENCES "public"."lavaderos"("id"),
-  "nombre" text NOT NULL,
-  "telefono" text
-);
-
-CREATE INDEX "clientes_lavadero_telefono"
-  ON "clientes" ("lavadero_id", "telefono");
-
-CREATE TABLE "pedidos" (
-  "id" serial PRIMARY KEY NOT NULL,
-  "lavadero_id" integer NOT NULL REFERENCES "public"."lavaderos"("id"),
-  "cliente_id" integer NOT NULL REFERENCES "public"."clientes"("id"),
-  "numero" integer NOT NULL,
-  "total" integer NOT NULL,
-  "estado" "estado" DEFAULT 'recibido' NOT NULL,
-  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-  CONSTRAINT "pedidos_lavadero_numero_unique" UNIQUE("lavadero_id", "numero")
-);
-
-CREATE TABLE "pagos" (
-  "id" serial PRIMARY KEY NOT NULL,
-  "lavadero_id" integer NOT NULL REFERENCES "public"."lavaderos"("id"),
-  "pedido_id" integer NOT NULL REFERENCES "public"."pedidos"("id"),
-  "monto" integer NOT NULL,
-  "medio" "medio" NOT NULL,
-  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-  "anulado_at" timestamp with time zone
-);
-`;
-
 let lavaderoSeq = 0;
 
 export async function crearDbDeTest(): Promise<Db> {
   const client = new PGlite();
   const db = drizzle(client, { schema });
 
-  const migrationsFolder = path.resolve(process.cwd(), "db/migrations");
-  const journalPath = path.join(migrationsFolder, "meta", "_journal.json");
-
-  if (fs.existsSync(journalPath)) {
-    await migrate(db, { migrationsFolder });
-  } else {
-    await client.exec(FALLBACK_SCHEMA_SQL);
-  }
+  await migrate(db, { migrationsFolder: path.resolve(process.cwd(), "db/migrations") });
 
   return db;
 }
