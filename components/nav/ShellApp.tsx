@@ -35,16 +35,16 @@ export function ShellApp({ botonSalir, children }: Props) {
 
   if (ocultarChrome) {
     return (
-      <div className="mx-auto flex min-h-screen max-w-md flex-col bg-white shadow-sm">
+      <div className="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 shadow-sm">
         <main className="flex-1 p-4">{children}</main>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col bg-white shadow-sm">
-      <header className="flex items-center justify-between border-b border-neutral-200 bg-white px-4 py-2.5">
-        <span className="text-base font-bold tracking-tight text-neutral-900">
+    <div className="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 shadow-sm">
+      <header className="flex items-center justify-between bg-sky-700 px-4 py-3 text-white shadow-sm">
+        <span className="text-base font-bold tracking-tight text-white">
           Lavadero
         </span>
         {botonSalir}

@@ -8,6 +8,13 @@
       "when": 1797435301095,
       "tag": "0000_misty_terror",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797474328436,
+      "tag": "0001_chief_vengeance",
+      "breakpoints": true
     }
   ]
 }

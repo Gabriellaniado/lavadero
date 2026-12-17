@@ -1,9 +1,10 @@
 import type { Estado } from "@/db/schema";
+import { ETIQUETA_ESTADO } from "@/lib/etiquetas";
 
 const PASOS: ReadonlyArray<{ estado: Exclude<Estado, "cancelado">; etiqueta: string }> = [
-  { estado: "recibido", etiqueta: "Llegó" },
-  { estado: "listo", etiqueta: "Lista" },
-  { estado: "entregado", etiqueta: "Se fue" },
+  { estado: "recibido", etiqueta: ETIQUETA_ESTADO.recibido },
+  { estado: "listo", etiqueta: ETIQUETA_ESTADO.listo },
+  { estado: "entregado", etiqueta: ETIQUETA_ESTADO.entregado },
 ];
 
 export function PasosPedido({ estado }: { estado: Estado }) {

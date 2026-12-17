@@ -6,6 +6,10 @@ import { normalizarTelefono } from "@/lib/telefono";
 
 const MAX_INT4 = 2147483647;
 
+function normalizarNombre(valor: string): string {
+  return valor.trim().toLocaleLowerCase("es-AR");
+}
+
 export async function crearPedido(
   db: Db,
   lavaderoId: number,
@@ -46,16 +50,20 @@ export async function crearPedido(
 
     let clienteId: number;
     if (telefonoNormalizado !== null) {
-      const [existente] = await tx
-        .select({ id: clientes.id })
+      const candidatos = await tx
+        .select({ id: clientes.id, nombre: clientes.nombre })
         .from(clientes)
         .where(
           and(
             eq(clientes.lavaderoId, lavaderoId),
             eq(clientes.telefono, telefonoNormalizado),
           ),
-        )
-        .limit(1);
+        );
+
+      const nombreNormalizado = normalizarNombre(nombre);
+      const existente = candidatos.find(
+        (c) => normalizarNombre(c.nombre) === nombreNormalizado,
+      );
 
       if (existente) {
         clienteId = existente.id;
@@ -104,31 +112,4 @@ export async function crearPedido(
 
     return { id: creado.id, numero: creado.numero };
   });
-}
-
-export async function buscarClientePorTelefono(
-  db: Db,
-  lavaderoId: number,
-  telefono: string,
-): Promise<{ id: number; nombre: string } | null> {
-  const normalizado = normalizarTelefono(telefono);
-  if (!normalizado) {
-    return null;
-  }
-
-  const [cliente] = await db
-    .select({
-      id: clientes.id,
-      nombre: clientes.nombre,
-    })
-    .from(clientes)
-    .where(
-      and(
-        eq(clientes.lavaderoId, lavaderoId),
-        eq(clientes.telefono, normalizado),
-      ),
-    )
-    .limit(1);
-
-  return cliente ?? null;
 }

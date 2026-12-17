@@ -1,23 +1,40 @@
 import Link from "next/link";
 import type { Estado } from "@/db/schema";
+import { ETIQUETA_ESTADO } from "@/lib/etiquetas";
 import type { PedidoResumen } from "@/lib/pedidos/buscar";
 
-const ETIQUETA_ESTADO: Record<Estado, string> = {
-  recibido: "Llegó",
-  listo: "Lista",
-  entregado: "Se fue",
-  cancelado: "Cancelado",
-};
-
-const ESTILO_ESTADO: Record<Estado, string> = {
-  recibido: "bg-sky-100 text-sky-800",
-  listo: "bg-emerald-100 text-emerald-800",
-  entregado: "bg-neutral-100 text-neutral-700",
-  cancelado: "bg-rose-100 text-rose-800",
+const ESTILO_ESTADO: Record<
+  Estado,
+  { badge: string; borde: string; avatar: string }
+> = {
+  recibido: {
+    badge: "bg-amber-100 text-amber-800",
+    borde: "border-l-amber-500",
+    avatar: "bg-amber-100 text-amber-800",
+  },
+  listo: {
+    badge: "bg-emerald-100 text-emerald-800",
+    borde: "border-l-emerald-500",
+    avatar: "bg-emerald-100 text-emerald-800",
+  },
+  entregado: {
+    badge: "bg-slate-100 text-slate-700",
+    borde: "border-l-slate-400",
+    avatar: "bg-slate-100 text-slate-700",
+  },
+  cancelado: {
+    badge: "bg-rose-100 text-rose-800",
+    borde: "border-l-rose-500",
+    avatar: "bg-rose-100 text-rose-800",
+  },
 };
 
 function formatearPesos(monto: number): string {
   return `$${new Intl.NumberFormat("es-AR").format(monto)}`;
+}
+
+function inicialDeCliente(nombre: string): string {
+  return nombre.trim().charAt(0).toLocaleUpperCase("es-AR") || "?";
 }
 
 type Props = {
@@ -28,15 +45,16 @@ type Props = {
 export function ListaPedidos({ pedidos, hayFiltro }: Props) {
   if (pedidos.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 px-5 py-10 text-center">
-        <p className="text-base font-medium text-neutral-700">
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center shadow-xs">
+        <p className="text-base font-medium text-slate-700">
           {hayFiltro
             ? "No encontramos pedidos con ese filtro."
-            : "Todavía no hay pedidos."}
+            : "No hay pedidos pendientes."}
         </p>
         {!hayFiltro ? (
-          <p className="mt-2 text-sm text-neutral-500">
-            Tocá <span className="font-semibold text-neutral-700">Nuevo</span> abajo para cargar el primero.
+          <p className="mt-2 text-sm text-slate-500">
+            Tocá <span className="font-semibold text-slate-700">Nuevo</span>{" "}
+            abajo para cargar uno.
           </p>
         ) : null}
       </div>
@@ -44,53 +62,64 @@ export function ListaPedidos({ pedidos, hayFiltro }: Props) {
   }
 
   return (
-    <ul className="divide-y divide-neutral-200 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
-      {pedidos.map((pedido) => (
-        <li key={pedido.id}>
-          <Link
-            href={`/pedidos/${pedido.id}`}
-            className="block px-4 py-4 transition-colors duration-150 ease-out hover:bg-neutral-50 active:bg-neutral-100"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-base font-bold tabular-nums text-neutral-900">
-                    #{pedido.numero}
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${ESTILO_ESTADO[pedido.estado]}`}
-                  >
-                    {ETIQUETA_ESTADO[pedido.estado]}
-                  </span>
-                </div>
-                <p className="mt-1.5 truncate text-base font-semibold text-neutral-900">
-                  {pedido.cliente}
-                </p>
-                {pedido.telefono ? (
-                  <p className="mt-0.5 text-sm tabular-nums text-neutral-500">
-                    {pedido.telefono}
-                  </p>
-                ) : null}
-              </div>
+    <ul className="space-y-3">
+      {pedidos.map((pedido) => {
+        const estilo = ESTILO_ESTADO[pedido.estado];
 
-              <div className="shrink-0 text-right">
-                <p className="text-base font-bold tabular-nums text-neutral-900">
-                  {formatearPesos(pedido.total)}
-                </p>
-                {pedido.estado === "cancelado" ? null : pedido.saldo > 0 ? (
-                  <p className="mt-1 text-sm font-semibold tabular-nums text-amber-700">
-                    Falta {formatearPesos(pedido.saldo)}
+        return (
+          <li key={pedido.id}>
+            <Link
+              href={`/pedidos/${pedido.id}`}
+              className={`block rounded-2xl border border-slate-200/80 border-l-4 bg-white p-4 shadow-sm transition-all duration-150 ease-out hover:shadow-md active:scale-[0.99] ${estilo.borde}`}
+            >
+              <div className="flex items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-bold ${estilo.avatar}`}
+                >
+                  {inicialDeCliente(pedido.cliente)}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-extrabold tracking-tight tabular-nums text-slate-900">
+                      #{pedido.numero}
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${estilo.badge}`}
+                    >
+                      {ETIQUETA_ESTADO[pedido.estado]}
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-base font-semibold text-slate-900">
+                    {pedido.cliente}
                   </p>
-                ) : (
-                  <p className="mt-1 text-sm font-semibold text-emerald-700">
-                    Pago
+                  {pedido.telefono ? (
+                    <p className="mt-0.5 text-sm tabular-nums text-slate-500">
+                      {pedido.telefono}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex shrink-0 flex-col items-end text-right">
+                  <p className="text-base font-bold tabular-nums text-slate-900">
+                    {formatearPesos(pedido.total)}
                   </p>
-                )}
+                  {pedido.estado === "cancelado" ? null : pedido.saldo > 0 ? (
+                    <span className="mt-1.5 inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-amber-800">
+                      Falta {formatearPesos(pedido.saldo)}
+                    </span>
+                  ) : (
+                    <span className="mt-1.5 inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                      Pago
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-          </Link>
-        </li>
-      ))}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }

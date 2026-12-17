@@ -3,6 +3,7 @@ import {
   desc,
   eq,
   ilike,
+  inArray,
   isNull,
   like,
   or,
@@ -36,12 +37,14 @@ export async function listarPedidos(
   filtro?: { estado?: Estado; texto?: string },
 ): Promise<PedidoResumen[]> {
   const condiciones: SQL[] = [eq(pedidos.lavaderoId, lavaderoId)];
+  const texto = filtro?.texto?.trim();
 
   if (filtro?.estado) {
     condiciones.push(eq(pedidos.estado, filtro.estado));
+  } else if (!texto) {
+    condiciones.push(inArray(pedidos.estado, ["recibido", "listo"]));
   }
 
-  const texto = filtro?.texto?.trim();
   if (texto) {
     const condicionesTexto: SQL[] = [
       ilike(clientes.nombre, `%${escaparLike(texto)}%`),
@@ -121,4 +124,31 @@ export async function listarPedidos(
     saldo: fila.total - Number(fila.pagado ?? 0),
     createdAt: fila.createdAt,
   }));
+}
+
+export async function contarPedidosPorEstado(
+  db: Db,
+  lavaderoId: number,
+): Promise<Record<Estado, number>> {
+  const filas = await db
+    .select({
+      estado: pedidos.estado,
+      cantidad: sql<number>`count(*)::int`,
+    })
+    .from(pedidos)
+    .where(eq(pedidos.lavaderoId, lavaderoId))
+    .groupBy(pedidos.estado);
+
+  const conteos: Record<Estado, number> = {
+    recibido: 0,
+    listo: 0,
+    entregado: 0,
+    cancelado: 0,
+  };
+
+  for (const fila of filas) {
+    conteos[fila.estado] = Number(fila.cantidad);
+  }
+
+  return conteos;
 }

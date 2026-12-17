@@ -1,0 +1,2 @@
+DROP INDEX "clientes_lavadero_telefono_idx";--> statement-breakpoint
+CREATE INDEX "clientes_lavadero_telefono_idx" ON "clientes" USING btree ("lavadero_id","telefono") WHERE "clientes"."telefono" is not null;

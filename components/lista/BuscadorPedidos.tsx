@@ -110,14 +110,14 @@ export function BuscadorPedidos({ estado, valorInicial = "" }: Props) {
           placeholder="Buscar por #, cliente o teléfono"
           aria-label="Buscar pedidos"
           autoComplete="off"
-          className="min-h-12 w-full rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+          className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-base text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
         />
       </div>
       {valor ? (
         <button
           type="button"
           onClick={handleLimpiar}
-          className="min-h-12 rounded-xl border border-neutral-300 px-4 py-2.5 text-base font-medium text-neutral-700 transition-colors duration-150 ease-out hover:bg-neutral-100 active:scale-[0.97]"
+          className="min-h-12 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-base font-medium text-slate-700 shadow-xs transition-colors duration-150 ease-out hover:bg-slate-100 active:scale-[0.97]"
         >
           Limpiar
         </button>

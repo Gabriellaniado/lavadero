@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  index,
   integer,
   pgEnum,
   pgTable,
@@ -7,7 +8,6 @@ import {
   text,
   timestamp,
   unique,
-  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const estadoEnum = pgEnum("estado", [
@@ -45,7 +45,7 @@ export const clientes = pgTable(
     telefono: text("telefono"),
   },
   (table) => [
-    uniqueIndex("clientes_lavadero_telefono_idx")
+    index("clientes_lavadero_telefono_idx")
       .on(table.lavaderoId, table.telefono)
       .where(sql`${table.telefono} is not null`),
   ],
