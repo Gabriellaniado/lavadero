@@ -287,6 +287,9 @@ describe("guardado", () => {
   it("muestra el número para la bolsa y los dos caminos", async () => {
     render(await GuardadoPage(props("5")));
     expect(screen.getByTestId("numero-bolsa").textContent).toBe("12");
+    const burbuja = screen.getByTestId("burbuja");
+    expect(burbuja.textContent).toMatch(/^\s*BOLSA\s*12\s*$/);
+    expect(burbuja.contains(screen.getByTestId("numero-bolsa"))).toBe(true);
     expect(screen.getByRole("link", { name: "Ver el pedido" }).getAttribute("href")).toBe("/pedidos/5");
     expect(screen.getByRole("link", { name: "Ir al inicio" }).getAttribute("href")).toBe("/pedidos");
     expect(screen.queryByRole("link", { name: "Cargar otro" })).toBeNull();

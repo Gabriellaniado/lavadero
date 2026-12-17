@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BuscadorPedidos } from "@/components/lista/BuscadorPedidos";
@@ -41,13 +41,21 @@ describe("ListaPedidos", () => {
     expect(container.textContent).not.toContain("Tocá");
   });
 
-  it("cada pedido linkea a su detalle con número, cliente, teléfono y total", () => {
+  it("cada pedido linkea a su detalle con cliente, teléfono y total", () => {
     render(<ListaPedidos pedidos={[pedido()]} hayFiltro={false} />);
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/pedidos/8");
-    for (const texto of ["#12", "Ana", "5491123456789", "$8.000"]) {
+    for (const texto of ["Ana", "5491123456789", "$8.000"]) {
       expect(link.textContent).toContain(texto);
     }
+  });
+
+  it("el número va en la burbuja con el rótulo BOLSA, sin #12 ni la inicial", () => {
+    render(<ListaPedidos pedidos={[pedido()]} hayFiltro={false} />);
+    const link = screen.getByRole("link");
+    expect(within(link).getByTestId("burbuja").textContent).toMatch(/^\s*BOLSA\s*12\s*$/);
+    expect(link.textContent).not.toContain("#12");
+    expect(within(link).queryByText("A")).toBeNull();
   });
 
   it("sin teléfono no lo muestra", () => {
@@ -60,9 +68,9 @@ describe("ListaPedidos", () => {
     ["listo", "Listo"],
     ["entregado", "Entregado"],
     ["cancelado", "Cancelado"],
-  ] as const)("el estado %s se muestra como %s", (estado, etiqueta) => {
+  ] as const)("el estado %s se lee como %s · hace cuánto", (estado, etiqueta) => {
     render(<ListaPedidos pedidos={[pedido({ estado })]} hayFiltro={false} />);
-    screen.getByText(etiqueta);
+    expect(screen.getByRole("link").textContent).toContain(`${etiqueta} · hoy`);
   });
 
   it("con saldo dice cuánto falta", () => {
@@ -70,14 +78,14 @@ describe("ListaPedidos", () => {
     expect(screen.getByRole("link").textContent).toContain("Falta $3.000");
   });
 
-  it("sin saldo dice Pago", () => {
+  it("sin saldo dice Pagado", () => {
     render(<ListaPedidos pedidos={[pedido({ saldo: 0 })]} hayFiltro={false} />);
-    screen.getByText("Pago");
+    screen.getByText("Pagado");
   });
 
-  it("cancelado no dice ni Falta ni Pago", () => {
+  it("cancelado no dice ni Falta ni Pagado", () => {
     render(<ListaPedidos pedidos={[pedido({ estado: "cancelado" })]} hayFiltro={false} />);
-    expect(screen.queryByText("Pago")).toBeNull();
+    expect(screen.queryByText("Pagado")).toBeNull();
     expect(screen.getByRole("link").textContent).not.toContain("Falta");
   });
 });
@@ -113,7 +121,7 @@ describe("ListaPedidos: hace cuánto entró", () => {
     ["2026-12-14T12:00:00Z", "hace 3 días"],
   ])("creado %s → %s", (creado, texto) => {
     render(<ListaPedidos pedidos={[pedido({ createdAt: new Date(creado) })]} hayFiltro={false} />);
-    expect(screen.getByRole("link").textContent).toContain(texto);
+    expect(screen.getByRole("link").textContent).toContain(`Listo · ${texto}`);
   });
 });
 
