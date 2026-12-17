@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { autenticar } from "@/lib/auth";
+import { limpiarIntentos, registrarIntento } from "@/lib/intentos-login";
 import { getSession } from "@/lib/session";
 
 export type EstadoLogin = {
@@ -20,10 +21,18 @@ export async function iniciarSesion(
     return { error: "Ingresá tu usuario y contraseña." };
   }
 
-  const resultado = await autenticar(getDb(), usuario, password);
+  const db = getDb();
+  const permitido = await registrarIntento(db, usuario, new Date());
+  if (!permitido) {
+    return { error: "Demasiados intentos. Probá de nuevo en 15 minutos." };
+  }
+
+  const resultado = await autenticar(db, usuario, password);
   if (!resultado) {
     return { error: "Usuario o contraseña incorrectos." };
   }
+
+  await limpiarIntentos(db, usuario);
 
   const session = await getSession();
   session.lavaderoId = resultado.lavaderoId;

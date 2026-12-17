@@ -6,6 +6,7 @@ import { registrarPagoEnTx, validarDatosPago } from "@/lib/pagos";
 import { normalizarTelefono } from "@/lib/telefono";
 
 const MAX_INT4 = 2147483647;
+const MAX_LARGO_NOMBRE = 120;
 
 function normalizarNombre(valor: string): string {
   return valor.trim().toLocaleLowerCase("es-AR");
@@ -33,7 +34,7 @@ export async function crearPedido(
     }
 
     const nombre = datos.nombre.trim();
-    if (nombre.length === 0) {
+    if (nombre.length === 0 || nombre.length > MAX_LARGO_NOMBRE) {
       throw new ErrorDominio("DATOS_INVALIDOS");
     }
 

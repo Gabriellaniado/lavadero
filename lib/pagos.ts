@@ -70,6 +70,7 @@ export async function anularPago(
   db: Db,
   lavaderoId: number,
   pagoId: number,
+  opts?: { pedidoId: number },
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const [pagoInicial] = await tx
@@ -77,7 +78,10 @@ export async function anularPago(
       .from(pagos)
       .where(and(eq(pagos.id, pagoId), eq(pagos.lavaderoId, lavaderoId)));
 
-    if (!pagoInicial) {
+    if (
+      !pagoInicial ||
+      (opts !== undefined && pagoInicial.pedidoId !== opts.pedidoId)
+    ) {
       throw new ErrorDominio("NO_ENCONTRADO");
     }
 

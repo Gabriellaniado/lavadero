@@ -3,6 +3,11 @@ import type { Db } from "@/db/client";
 import { lavaderos } from "@/db/schema";
 import { verificarPassword } from "@/lib/password";
 
+const HASH_FICTICIO =
+  "0123456789abcdef0123456789abcdef:" +
+  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" +
+  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
 export async function autenticar(
   db: Db,
   usuario: string,
@@ -23,6 +28,7 @@ export async function autenticar(
     .limit(1);
 
   if (!lavadero) {
+    await verificarPassword(password, HASH_FICTICIO);
     return null;
   }
 
