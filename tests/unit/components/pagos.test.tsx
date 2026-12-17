@@ -35,19 +35,41 @@ beforeEach(() => {
 describe("FormularioPago", () => {
   const montar = () => render(<FormularioPago pedidoId={4} saldo={5000} />);
 
-  it("arranca en Pagó todo + Efectivo, sin campo de monto", () => {
+  it("arranca en Pagó todo y sin ningún medio elegido, sin campo de monto", () => {
     montar();
     expect(radio(/Pagó todo/).checked).toBe(true);
-    expect(radio("Efectivo").checked).toBe(true);
+    for (const m of ["Efectivo", "Transferencia / Mercado Pago", "Tarjeta"]) {
+      expect(radio(m).checked).toBe(false);
+    }
     expect(screen.queryByLabelText("¿Cuánto pagó?")).toBeNull();
     expect(screen.getByRole("radio", { name: /Pagó todo.*\$5\.000/ })).toBeTruthy();
   });
 
-  it("Pagó todo cobra el saldo entero y vuelve al pedido", async () => {
+  const volvioCon = (cobrado: string, medio: string) =>
+    expect(router.replace).toHaveBeenCalledWith(`/pedidos/4?cobrado=${cobrado}&medio=${medio}`);
+
+  it("Pagó todo cobra el saldo entero y vuelve al pedido con el aviso", async () => {
     montar();
+    await click("radio", "Efectivo");
     await click("button", "Guardar pago");
     expect(registrarPagoAction).toHaveBeenCalledWith(4, { monto: "5000", medio: "efectivo" });
-    expect(router.replace).toHaveBeenCalledWith("/pedidos/4");
+    volvioCon("5000", "efectivo");
+  });
+
+  it.each(["todo", "parte"])("sin medio elegido (%s) no guarda y avisa", async (modo) => {
+    montar();
+    if (modo === "parte") {
+      await click("radio", "Pagó una parte");
+      fireEvent.change(screen.getByLabelText("¿Cuánto pagó?"), { target: { value: "3.000" } });
+    }
+    await click("button", "Guardar pago");
+    expect(screen.getByRole("alert").textContent).toBe("Elegí cómo te pagó.");
+    expect(registrarPagoAction).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+
+    await click("radio", "Tarjeta");
+    await click("button", "Guardar pago");
+    expect(registrarPagoAction).toHaveBeenCalledOnce();
   });
 
   it("muestra tres medios de pago: Efectivo, Transferencia / Mercado Pago y Tarjeta", () => {
@@ -78,8 +100,10 @@ describe("FormularioPago", () => {
     expect(document.activeElement).toBe(input);
     expect(input.inputMode || input.getAttribute("inputmode")).toBe("numeric");
     fireEvent.change(input, { target: { value: "$3.000" } });
+    await click("radio", "Efectivo");
     await click("button", "Guardar pago");
     expect(registrarPagoAction).toHaveBeenCalledWith(4, { monto: "$3.000", medio: "efectivo" });
+    volvioCon("3000", "efectivo");
   });
 
   it("volver a Pagó todo oculta el campo y cobra el saldo, no lo escrito", async () => {
@@ -88,6 +112,7 @@ describe("FormularioPago", () => {
     fireEvent.change(screen.getByLabelText("¿Cuánto pagó?"), { target: { value: "100" } });
     await click("radio", /Pagó todo/);
     expect(screen.queryByLabelText("¿Cuánto pagó?")).toBeNull();
+    await click("radio", "Efectivo");
     await click("button", "Guardar pago");
     expect(registrarPagoAction).toHaveBeenCalledWith(4, { monto: "5000", medio: "efectivo" });
   });
@@ -96,6 +121,7 @@ describe("FormularioPago", () => {
     let resolver!: (v: { ok: true }) => void;
     vi.mocked(registrarPagoAction).mockReturnValue(new Promise((r) => (resolver = r)));
     const { container } = montar();
+    await click("radio", "Efectivo");
     const form = container.querySelector("form")!;
     await act(async () => {
       fireEvent.submit(form);
@@ -110,6 +136,7 @@ describe("FormularioPago", () => {
 
   it("después de guardar bien no se puede volver a enviar", async () => {
     const { container } = montar();
+    await click("radio", "Efectivo");
     await click("button", "Guardar pago");
     await act(async () => {
       fireEvent.submit(container.querySelector("form")!);
@@ -120,6 +147,7 @@ describe("FormularioPago", () => {
   it("error de negocio: muestra el mensaje, refresca, no navega y deja reintentar", async () => {
     vi.mocked(registrarPagoAction).mockResolvedValueOnce({ ok: false, codigo: "SUPERA_SALDO", mensaje: "Es mucho" });
     montar();
+    await click("radio", "Efectivo");
     await click("button", "Guardar pago");
     expect(screen.getByRole("alert").textContent).toBe("Es mucho");
     expect(router.refresh).toHaveBeenCalledOnce();
@@ -131,19 +159,21 @@ describe("FormularioPago", () => {
   it("corte de red: avisa que revise el historial, refresca, no navega y deja reintentar", async () => {
     vi.mocked(registrarPagoAction).mockRejectedValueOnce(new TypeError("Failed to fetch"));
     montar();
+    await click("radio", "Efectivo");
     await click("button", "Guardar pago");
     expect(screen.getByRole("alert").textContent).toBe(ERROR_RED);
     expect(router.refresh).toHaveBeenCalledOnce();
     expect(router.replace).not.toHaveBeenCalled();
     await click("button", "Guardar pago");
     expect(registrarPagoAction).toHaveBeenCalledTimes(2);
-    expect(router.replace).toHaveBeenCalledWith("/pedidos/4");
+    volvioCon("5000", "efectivo");
   });
 
   it.each(["Pagó una parte", /Pagó todo/])("cambiar de opción (%s) borra el error", async (opcion) => {
     vi.mocked(registrarPagoAction).mockRejectedValue(new Error("x"));
     montar();
     if (opcion instanceof RegExp) await click("radio", "Pagó una parte");
+    await click("radio", "Efectivo");
     await click("button", "Guardar pago");
     screen.getByRole("alert");
     await click("radio", opcion);

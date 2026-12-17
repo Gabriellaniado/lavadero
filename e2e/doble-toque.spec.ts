@@ -55,7 +55,7 @@ test("dos toques en Guardar pago registran un solo pago, también al reintentar 
   const acciones = contarAcciones(page);
   await dobleToque(page, "Guardar pago");
 
-  await expect(page).toHaveURL(new RegExp(`/pedidos/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/pedidos/${id}(\\?.*)?$`));
   await dejarAsentar(page);
 
   expect(acciones()).toBe(1);
@@ -72,7 +72,7 @@ test("dos toques en Guardar pedido crean un solo pedido, también al reintentar 
   );
   await boton(page, "Guardar pedido").click();
   await primera;
-  await expect(page.locator('form [role="alert"]')).toBeVisible();
+  await expect(mensaje(page, /Escribí el total sólo con números/)).toBeVisible();
   await page.waitForLoadState("networkidle");
 
   await page.getByLabel("Total").fill("8.000");

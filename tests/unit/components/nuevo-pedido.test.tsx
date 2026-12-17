@@ -141,11 +141,107 @@ describe("seña", () => {
     escribir(tel(), "1123456789");
     escribir(campo("Nombre"), "Carla");
     escribir(campo("Total ($)"), "5.000");
-    escribir(senia(), "6.000");
+    escribir(senia(), "4.000");
     fireEvent.click(radio("Tarjeta"));
     await click("Guardar pedido");
     expect(screen.getByRole("alert").textContent).toBe("Supera");
-    expect([campo("Nombre").value, tel().value, campo("Total ($)").value, senia().value]).toEqual(["Carla", "1123456789", "5.000", "6.000"]);
+    expect([campo("Nombre").value, tel().value, campo("Total ($)").value, senia().value]).toEqual(["Carla", "1123456789", "5.000", "4.000"]);
     expect(medios.map((m) => radio(m).checked)).toEqual([false, false, true]);
+  });
+});
+
+const descripcion = (el: Element) =>
+  (el.getAttribute("aria-describedby") ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join(" ");
+
+describe("seña mayor al total", () => {
+  const aviso = "La seña no puede ser mayor que el total.";
+  const senia = () => campo(/^Seña \(\$\)/);
+
+  it("avisa mientras se escribe, junto al campo y sin enviar", () => {
+    render(<FormularioNuevoPedido />);
+    escribir(campo("Total ($)"), "5.000");
+    escribir(senia(), "6.000");
+    screen.getByText(aviso);
+    expect(descripcion(senia())).toContain(aviso);
+    expect(crearPedidoAction).not.toHaveBeenCalled();
+  });
+
+  it("se va al corregir la seña o el total", () => {
+    render(<FormularioNuevoPedido />);
+    escribir(campo("Total ($)"), "5.000");
+    escribir(senia(), "6.000");
+    escribir(senia(), "4.000");
+    expect(screen.queryByText(aviso)).toBeNull();
+    escribir(campo("Total ($)"), "3.000");
+    screen.getByText(aviso);
+    escribir(campo("Total ($)"), "8.000");
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
+
+  it.each([
+    ["5.000", "5.000"],
+    ["5.000", ""],
+    ["5.000", "abc"],
+    ["", "3.000"],
+    ["abc", "3.000"],
+  ])("total %j y seña %j: sin aviso", (total, valor) => {
+    render(<FormularioNuevoPedido />);
+    escribir(campo("Total ($)"), total);
+    escribir(senia(), valor);
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
+});
+
+describe("errores junto al campo", () => {
+  const error = (campoError: string, mensaje: string) =>
+    vi.mocked(crearPedidoAction).mockResolvedValue({
+      ok: false,
+      codigo: "DATOS_INVALIDOS",
+      campo: campoError,
+      mensaje,
+    } as never);
+
+  it.each([
+    ["nombre", "Nombre", "Escribí el nombre del cliente."],
+    ["telefono", /Teléfono/, "Revisá el teléfono, por ejemplo 11 2345-6789."],
+    ["total", "Total ($)", "Escribí el total sólo con números, por ejemplo 5.000."],
+    ["senia", /^Seña \(\$\)/, "Escribí la seña sólo con números, por ejemplo 3.000."],
+  ])("error en %s", async (nombreCampo, label, mensaje) => {
+    error(nombreCampo, mensaje);
+    const { container } = render(<FormularioNuevoPedido />);
+    await click("Guardar pedido");
+    expect(screen.getByRole("alert").textContent).toBe(mensaje);
+    const input = campo(label);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(descripcion(input)).toContain(mensaje);
+    const otros = Array.from(container.querySelectorAll("input")).filter((i) => i !== input);
+    expect(otros.filter((i) => i.getAttribute("aria-invalid") === "true")).toEqual([]);
+  });
+
+  it("seña sin medio: el aviso va con los medios de pago", async () => {
+    error("medio", "Elegí cómo te pagó.");
+    render(<FormularioNuevoPedido />);
+    escribir(campo(/^Seña \(\$\)/), "3.000");
+    await click("Guardar pedido");
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toBe("Elegí cómo te pagó.");
+    const grupo = screen.getByRole("group", { name: "¿Cómo pagó la seña?" });
+    expect(grupo.contains(alerta) || descripcion(grupo).includes("Elegí cómo te pagó.")).toBe(true);
+  });
+
+  it("el formulario es noValidate: los mensajes son los nuestros y no los del navegador", () => {
+    const { container } = render(<FormularioNuevoPedido />);
+    expect(container.querySelector("form")!.noValidate).toBe(true);
+  });
+});
+
+describe("autocompletado", () => {
+  it.each(["Nombre", /Teléfono/])("%s tiene autocomplete off", (label) => {
+    render(<FormularioNuevoPedido />);
+    expect(campo(label).getAttribute("autocomplete")).toBe("off");
   });
 });

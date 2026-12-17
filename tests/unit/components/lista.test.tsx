@@ -98,7 +98,40 @@ describe("ListaPedidos: Ver más", () => {
   });
 });
 
+describe("ListaPedidos: hace cuánto entró", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T15:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["2026-12-17T12:00:00Z", "hoy"],
+    ["2026-12-16T12:00:00Z", "ayer"],
+    ["2026-12-14T12:00:00Z", "hace 3 días"],
+  ])("creado %s → %s", (creado, texto) => {
+    render(<ListaPedidos pedidos={[pedido({ createdAt: new Date(creado) })]} hayFiltro={false} />);
+    expect(screen.getByRole("link").textContent).toContain(texto);
+  });
+});
+
 describe("PestanasEstado", () => {
+  let desplazados: { el: Element; opciones: unknown }[] = [];
+  const original = Element.prototype.scrollIntoView;
+
+  // jsdom no implementa scrollIntoView.
+  beforeEach(() => {
+    desplazados = [];
+    Element.prototype.scrollIntoView = function (this: Element, opciones?: unknown) {
+      desplazados.push({ el: this, opciones });
+    };
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = original;
+  });
+
   const conteos = { recibido: 4, listo: 3, entregado: 5, cancelado: 2 };
   const filtros = [
     ["Pendientes", 7, "/pedidos"],
@@ -147,6 +180,54 @@ describe("PestanasEstado", () => {
     const activas = screen.getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "page");
     expect(activas).toHaveLength(1);
     expect(activas[0].textContent).toContain(activa);
+  });
+});
+
+describe("PestanasEstado: búsqueda y pestaña a la vista", () => {
+  const conteos = { recibido: 4, listo: 3, entregado: 5, cancelado: 2 };
+  const scroll = vi.fn<(el: Element, opciones: unknown) => void>();
+  const original = Element.prototype.scrollIntoView;
+
+  beforeEach(() => {
+    scroll.mockReset();
+    Element.prototype.scrollIntoView = function (this: Element, opciones?: unknown) {
+      scroll(this, opciones);
+    };
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = original;
+  });
+
+  it("con texto y sin estado ninguna pestaña está activa y se avisa que busca en todos", () => {
+    const { container } = render(<PestanasEstado conteos={conteos} texto="ana" />);
+    expect(container.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+    screen.getByText("Resultados en todos los pedidos");
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("con texto y estado la pestaña de ese estado está activa, sin el aviso", () => {
+    render(<PestanasEstado conteos={conteos} texto="ana" estadoActual="listo" />);
+    expect(screen.getByRole("link", { name: /^Listo/ }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByText("Resultados en todos los pedidos")).toBeNull();
+  });
+
+  it("sin texto no muestra el aviso", () => {
+    render(<PestanasEstado conteos={conteos} />);
+    expect(screen.queryByText("Resultados en todos los pedidos")).toBeNull();
+  });
+
+  it.each([
+    [undefined, /^Pendientes/],
+    ["entregado", /^Entregado/],
+    ["cancelado", /^Cancelado/],
+  ] as const)("al cargar con estado %s desplaza a la vista la pestaña %s", (estadoActual, nombre) => {
+    render(<PestanasEstado conteos={conteos} estadoActual={estadoActual} />);
+    const activa = screen.getByRole("link", { name: nombre });
+    expect(scroll).toHaveBeenCalledWith(
+      activa,
+      expect.objectContaining({ block: "nearest", inline: expect.stringMatching(/^(center|nearest|start|end)$/) }),
+    );
+    expect(new Set(scroll.mock.calls.map((c) => c[0]))).toEqual(new Set([activa]));
   });
 });
 

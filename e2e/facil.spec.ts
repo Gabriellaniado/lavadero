@@ -79,7 +79,8 @@ test("un pedido de otro lavadero muestra la pantalla de no encontrado", async ({
   const id = await sembrarPedido(sql, ajeno);
   // Sin aseverar el status: con loading.tsx la respuesta se streamea y puede ser 200.
   await ir(page, `/pedidos/${id}`);
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByText("No encontramos esta página.")).toBeVisible();
+  await expect(link(page, "Volver a los pedidos")).toHaveAttribute("href", "/pedidos");
   // Sobre el HTML entero: tampoco puede viajar en el payload de RSC.
   const html = await page.content();
   for (const dato of [ajeno.nombre, ajeno.telefono, String(ajeno.total), "73.519"]) {

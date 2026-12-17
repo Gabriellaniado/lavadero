@@ -74,7 +74,10 @@ vi.mock("@/components/lista/ListaPedidos", () => ({
   ListaPedidos: (p: object) => <output data-testid="lista">{JSON.stringify(p)}</output>,
 }));
 
-const props = (id: string) => ({ params: Promise.resolve({ id }) });
+const props = (id: string, searchParams: Record<string, string> = {}) => ({
+  params: Promise.resolve({ id }),
+  searchParams: Promise.resolve(searchParams),
+});
 const recibio = (testId: string) => JSON.parse(screen.getByTestId(testId).textContent!);
 const detalle = (p: Partial<PedidoDetalle> = {}): PedidoDetalle => ({
   id: 5,
@@ -84,6 +87,7 @@ const detalle = (p: Partial<PedidoDetalle> = {}): PedidoDetalle => ({
   clienteNombre: "Ana",
   clienteTelefono: "5491123456789",
   lavaderoNombre: "Espuma",
+  createdAt: new Date(),
   ...p,
 });
 
@@ -180,6 +184,7 @@ describe("detalle del pedido", () => {
       estado: "listo",
       saldo: 5000,
       tienePagosVigentes: true,
+      cliente: "Ana",
       avisoHref: expect.stringMatching(/^https:\/\/wa\.me\/5491123456789\?text=/),
     });
   });
@@ -187,6 +192,53 @@ describe("detalle del pedido", () => {
   it.each(["recibido", "entregado", "cancelado"] as const)("%s no arma link de aviso", async (estado) => {
     await abrir({ estado });
     expect(recibio("controles").avisoHref).toBeNull();
+  });
+});
+
+describe("detalle: hace cuánto entró", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["2026-12-17T12:00:00Z", "hoy"],
+    ["2026-12-16T12:00:00Z", "ayer"],
+    ["2026-12-14T12:00:00Z", "hace 3 días"],
+  ])("creado %s → %s", async (creado, texto) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T15:00:00Z"));
+    vi.mocked(obtenerPedidoDetalle).mockResolvedValue(detalle({ createdAt: new Date(creado) }));
+    const { container } = render(await DetallePage(props("5")));
+    expect(container.textContent).toContain(texto);
+  });
+});
+
+describe("detalle: aviso de cobro", () => {
+  // Sólo el atributo explícito: los <output> de los mocks tienen rol status implícito.
+  const aviso = () => document.querySelector('[role="status"]');
+  const abrir = async (searchParams: Record<string, string>) =>
+    render(await DetallePage(props("5", searchParams)));
+
+  it.each([
+    [{ cobrado: "3000", medio: "efectivo" }, "Cobraste $3.000 en Efectivo"],
+    [{ cobrado: "5000", medio: "transferencia" }, "Cobraste $5.000 en Transferencia / Mercado Pago"],
+    [{ cobrado: "800", medio: "tarjeta" }, "Cobraste $800 en Tarjeta"],
+  ])("%j → %s", async (params, texto) => {
+    await abrir(params);
+    expect(aviso()?.textContent).toBe(texto);
+  });
+
+  it.each<Record<string, string>>([
+    {},
+    { cobrado: "3000" },
+    { medio: "efectivo" },
+    { cobrado: "abc", medio: "efectivo" },
+    { cobrado: "0", medio: "efectivo" },
+    { cobrado: "3000", medio: "cheque" },
+  ])("%j: sin aviso", async (params) => {
+    await abrir(params);
+    expect(aviso()).toBeNull();
+    expect(screen.queryByText(/Cobraste/)).toBeNull();
   });
 });
 
@@ -587,20 +639,55 @@ describe("caja", () => {
   it.each([{}, { fecha: "   " }])("%j usa el día de hoy en Argentina", async (params) => {
     await abrir(params);
     expect(cajaDelDia).toHaveBeenCalledWith(getDb(), 1, "2026-12-16");
-    screen.getByText("Hoy (2026-12-16)");
+    screen.getByText("Hoy, miércoles 16 de diciembre");
+  });
+
+  it("de día, hoy es jueves 17", async () => {
+    vi.setSystemTime(new Date("2026-12-17T15:00:00Z"));
+    await abrir({});
+    screen.getByText("Hoy, jueves 17 de diciembre");
+  });
+
+  it.each([
+    ["2026-12-15", "martes 15 de diciembre"],
+    ["2026-12-13", "domingo 13 de diciembre"],
+  ])("otro día (%s) se muestra como %s", async (fecha, texto) => {
+    await abrir({ fecha });
+    screen.getByText(texto);
+  });
+
+  it.each([{}, { fecha: "2026-12-01" }])("%j: el encabezado nunca muestra la fecha en ISO", async (params) => {
+    const { container } = await abrir(params);
+    expect(container.querySelector("header")!.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+
+  it.each(["ayer", "2026-13-45"])("fecha inválida %j: muestra el error, no explota ni escribe un ISO en el encabezado", async (fecha) => {
+    vi.mocked(cajaDelDia).mockRejectedValue(new ErrorDominio("DATOS_INVALIDOS"));
+    const { container } = await abrir({ fecha });
+    screen.getByRole("alert");
+    expect(container.querySelector("header")!.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}|Invalid/);
   });
 
   it.each([{ fecha: " 2026-12-01 " }, { fecha: ["2026-12-01", "2026-12-02"] }])("%j usa esa fecha", async (params) => {
     await abrir(params);
     expect(cajaDelDia).toHaveBeenCalledWith(getDb(), 1, "2026-12-01");
-    screen.getByText("Resumen del 2026-12-01");
+    screen.getByText("martes 1 de diciembre");
     expect(recibio("selector")).toEqual({ fecha: "2026-12-01", hoy: "2026-12-16" });
   });
 
-  it("muestra cobrado, falta cobrar y el detalle por medio (sumando transferencia y mercado pago)", async () => {
+  it("la deuda va aparte de lo del día, con el título Te deben en total", async () => {
+    const { container } = await abrir({});
+    const titulo = screen.getByRole("heading", { name: "Te deben en total" });
+    const seccion = titulo.closest("section")!;
+    expect(seccion.textContent).toContain("$4.500");
+    expect(seccion.textContent).not.toContain("Cobrado");
+    expect(seccion.textContent).not.toContain("$6.000");
+    expect(container.textContent).not.toContain("Falta cobrar");
+  });
+
+  it("muestra cobrado y el detalle por medio (sumando transferencia y mercado pago)", async () => {
     const { container } = await abrir({});
     expect(container.textContent).toContain("Cobrado$6.000");
-    expect(container.textContent).toContain("Falta cobrar$4.500");
     expect(screen.getAllByRole("term").map((t) => t.textContent)).toEqual([
       "Efectivo",
       "Transferencia / Mercado Pago",

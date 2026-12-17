@@ -17,10 +17,10 @@ export function fakeDb(resultados: unknown[][]) {
   const cola = [...resultados];
   const llamadas: Llamada[] = [];
 
-  function iniciar(op: string) {
+  function iniciar(op: string, args: unknown[] = []) {
     if (cola.length === 0) throw new Error(`consulta inesperada: ${op}`);
     const resultado = cola.shift();
-    const llamada: Llamada = { op, metodos: {} };
+    const llamada: Llamada = { op, metodos: op === "select" ? { select: args } : {} };
     llamadas.push(llamada);
     const cadena: Record<string, unknown> = {
       then: (ok: (v: unknown) => unknown, err: (e: unknown) => unknown) =>
@@ -36,7 +36,7 @@ export function fakeDb(resultados: unknown[][]) {
   }
 
   const fake = {
-    select: () => iniciar("select"),
+    select: (...args: unknown[]) => iniciar("select", args),
     insert: () => iniciar("insert"),
     update: () => iniciar("update"),
     transaction: (cb: (tx: unknown) => unknown) => cb(fake),

@@ -139,7 +139,7 @@ export async function pagar(page: Page, monto: string | null, medio: string, id 
   }
   await elegir(page, medio);
   await boton(page, "Guardar pago").click();
-  await expect(page).toHaveURL(new RegExp(`/pedidos/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/pedidos/${id}(\\?.*)?$`));
   await page.waitForLoadState("networkidle");
 }
 

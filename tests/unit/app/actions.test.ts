@@ -147,13 +147,24 @@ describe("crearPedidoAction", () => {
     vi.mocked(crearPedido).mockResolvedValue({ id: 77, numero: 4 });
   });
 
-  it.each<[string, Record<string, string>]>([
-    ["formulario vacío", {}],
-    ["nombre en blanco", { ...datos, nombre: "   " }],
-    ["total inválido", { ...datos, total: "abc" }],
-  ])("%s: DATOS_INVALIDOS sin crear", async (_caso, campos) => {
-    expect(await crear(campos)).toMatchObject({ ok: false, codigo: "DATOS_INVALIDOS" });
+  const nombreMsj = "Escribí el nombre del cliente.";
+  const telefonoMsj = "Revisá el teléfono, por ejemplo 11 2345-6789.";
+  const totalMsj = "Escribí el total sólo con números, por ejemplo 5.000.";
+  const seniaMsj = "Escribí la seña sólo con números, por ejemplo 3.000.";
+
+  it.each<[string, Record<string, string>, string, string]>([
+    ["formulario vacío", {}, "nombre", nombreMsj],
+    ["nombre en blanco", { ...datos, nombre: "   " }, "nombre", nombreMsj],
+    ["teléfono corto", { ...datos, telefono: "123" }, "telefono", telefonoMsj],
+    ["teléfono con letras", { ...datos, telefono: "abc" }, "telefono", telefonoMsj],
+    ["total vacío", { ...datos, total: "" }, "total", totalMsj],
+    ["total inválido", { ...datos, total: "abc" }, "total", totalMsj],
+    ["total cero", { ...datos, total: "0" }, "total", totalMsj],
+    ["nombre y total mal: primero el nombre", { ...datos, nombre: "", total: "abc" }, "nombre", nombreMsj],
+  ])("%s: error en %s sin crear", async (_caso, campos, campo, mensaje) => {
+    expect(await crear(campos)).toEqual({ ok: false, codigo: "DATOS_INVALIDOS", campo, mensaje });
     expect(crearPedido).not.toHaveBeenCalled();
+    expect(revalidadas()).toEqual([]);
   });
 
   it("sin teléfono crea, revalida y redirige a guardado", async () => {
@@ -186,14 +197,14 @@ describe("crearPedidoAction", () => {
     expect(vi.mocked(crearPedido).mock.calls[0][2]).not.toHaveProperty("senia.monto");
   });
 
-  it.each<[string, Record<string, string>]>([
-    ["no numérica", { senia: "abc", medio: "efectivo" }],
-    ["cero", { senia: "0", medio: "efectivo" }],
-    ["negativa", { senia: "-100", medio: "efectivo" }],
-    ["con decimales", { senia: "1,5", medio: "efectivo" }],
-    ["sin medio", { senia: "3.000" }],
-  ])("seña %s: DATOS_INVALIDOS sin crear", async (_caso, campos) => {
-    expect(await crear({ ...datos, ...campos }).catch((e: unknown) => String(e))).toMatchObject({ ok: false, codigo: "DATOS_INVALIDOS" });
+  it.each<[string, Record<string, string>, string, string]>([
+    ["no numérica", { senia: "abc", medio: "efectivo" }, "senia", seniaMsj],
+    ["cero", { senia: "0", medio: "efectivo" }, "senia", seniaMsj],
+    ["negativa", { senia: "-100", medio: "efectivo" }, "senia", seniaMsj],
+    ["con decimales", { senia: "1,5", medio: "efectivo" }, "senia", seniaMsj],
+    ["sin medio", { senia: "3.000" }, "medio", "Elegí cómo te pagó."],
+  ])("seña %s: error en %s sin crear", async (_caso, campos, campo, mensaje) => {
+    expect(await crear({ ...datos, ...campos }).catch((e: unknown) => String(e))).toEqual({ ok: false, codigo: "DATOS_INVALIDOS", campo, mensaje });
     expect(crearPedido).not.toHaveBeenCalled();
     expect(revalidadas()).toEqual([]);
   });
@@ -265,6 +276,7 @@ describe("datos del detalle (consultas)", () => {
     vi.mocked(getDb).mockReturnValue(f.db);
     expect(await obtenerPedidoDetalle(1, 5)).toEqual({ id: 5 });
     expect(f.where(0).params).toEqual([5, 1]);
+    expect(f.llamadas[0].metodos.select[0]).toHaveProperty("createdAt");
   });
 
   it("obtenerPedidoDetalle sin fila da null", async () => {

@@ -79,6 +79,7 @@ test.describe("pantalla vieja", () => {
 
     await page.bringToFront();
     await boton(page, "Entregar").click();
+    await boton(page, "Sí, entregar").click();
 
     await expect(mensaje(page, /saldo pendiente/i)).toBeVisible();
     await falta(page, "$8.000");
@@ -95,6 +96,7 @@ test.describe("falla de red", () => {
     await ir(page, "/pedidos/1/cobrar");
     await elegir(page, "Pagó una parte");
     await page.getByLabel("¿Cuánto pagó?").fill("3.000");
+    await elegir(page, "Efectivo");
 
     // Después de cargar el pedido: crearlo también es un POST de server action.
     let abortadas = 0;

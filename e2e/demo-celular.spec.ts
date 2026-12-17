@@ -33,7 +33,7 @@ async function verCaja(
   esperado: { efectivo: string; transferencia: string; tarjeta: string; cobrado: string },
 ): Promise<void> {
   await ir(page, "/caja");
-  await expect(texto(page, "Falta cobrar")).toBeVisible();
+  await expect(texto(page, "Te deben en total")).toBeVisible();
   await expect(page.getByText("Por cobrar")).toHaveCount(0);
   const medios: [string, string][] = [
     ["Efectivo", esperado.efectivo],
@@ -77,13 +77,18 @@ test.describe("pedidos y cobros", () => {
     await expect(page).toHaveURL(/\/pedidos\/1\/cobrar$/);
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("radio", { name: /Pagó todo/ })).toBeChecked();
-    await expect(page.getByRole("radio", { name: /Efectivo/ })).toBeChecked();
+    for (const medio of ["Efectivo", "Transferencia / Mercado Pago", "Tarjeta"]) {
+      await expect(page.getByRole("radio", { name: medio })).not.toBeChecked();
+    }
     await elegir(page, "Transferencia / Mercado Pago");
     await boton(page, "Guardar pago").click();
-    await expect(page).toHaveURL(/\/pedidos\/1$/);
+    await expect(page).toHaveURL(/\/pedidos\/1(\?.*)?$/);
     await expect(texto(page, "Está pago")).toBeVisible();
+    await expect(page.getByText("Cobraste $5.000 en Transferencia / Mercado Pago")).toBeVisible();
 
     await boton(page, "Entregar").click();
+    await expect(texto(page, "¿Le entregaste la ropa a Ana Pérez?")).toBeVisible();
+    await boton(page, "Sí, entregar").click();
     await esperarPaso(page, "Entregado");
     await expect(aviso).toHaveCount(0);
 
@@ -174,7 +179,11 @@ test.describe("sesión", () => {
 
   test("Salir cierra la sesión", async ({ page }) => {
     await entrar(page);
-    await boton(page, "Salir").click();
+    const salir = boton(page, "Salir");
+    expect((await salir.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await salir.click();
+    await expect(texto(page, "¿Querés cerrar la sesión?")).toBeVisible();
+    await boton(page, "Sí, salir").click();
     await expect(page).toHaveURL(/\/login$/);
 
     for (const ruta of ["/pedidos", "/caja"]) {

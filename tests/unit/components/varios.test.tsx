@@ -20,6 +20,8 @@ import {
 import { ControlesEstado } from "@/components/detalle/estado/ControlesEstado";
 import { SeccionEstado } from "@/components/detalle/estado/SeccionEstado";
 import { SeccionPagos } from "@/components/detalle/pagos/SeccionPagos";
+import { cerrarSesion } from "@/components/salir/actions";
+import { BotonSalir } from "@/components/salir/BotonSalir";
 import { PasosPedido } from "@/components/detalle/PasosPedido";
 import { ShellApp } from "@/components/nav/ShellApp";
 import { saldoDePedido } from "@/lib/saldo";
@@ -103,8 +105,48 @@ describe("ShellApp", () => {
   it("el layout de la app monta el shell con el botón Salir", () => {
     ruta.actual = "/pedidos";
     render(<AppLayout>hijo</AppLayout>);
-    expect(screen.getByRole("button", { name: "Salir" }).closest("form")).not.toBeNull();
+    screen.getByRole("button", { name: "Salir" });
     expect(screen.getByRole("main").textContent).toBe("hijo");
+  });
+});
+
+describe("BotonSalir", () => {
+  const click = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    });
+  };
+
+  it("mide al menos 44px de alto", () => {
+    render(<BotonSalir />);
+    expect(screen.getByRole("button", { name: "Salir" }).className).toMatch(
+      /(^|\s)(min-)?h-(1[1-9]|\[(4[4-9]|[5-9]\d)px\])(\s|$)/,
+    );
+  });
+
+  it("Salir pide confirmación y no cierra la sesión", async () => {
+    render(<BotonSalir />);
+    expect(screen.queryByText("¿Querés cerrar la sesión?")).toBeNull();
+    await click("Salir");
+    screen.getByText("¿Querés cerrar la sesión?");
+    screen.getByRole("button", { name: "Sí, salir" });
+    expect(cerrarSesion).not.toHaveBeenCalled();
+  });
+
+  it("No cierra la pregunta y sigue la sesión", async () => {
+    render(<BotonSalir />);
+    await click("Salir");
+    await click("No");
+    expect(screen.queryByText("¿Querés cerrar la sesión?")).toBeNull();
+    screen.getByRole("button", { name: "Salir" });
+    expect(cerrarSesion).not.toHaveBeenCalled();
+  });
+
+  it("Sí, salir cierra la sesión", async () => {
+    render(<BotonSalir />);
+    await click("Salir");
+    await click("Sí, salir");
+    expect(cerrarSesion).toHaveBeenCalledOnce();
   });
 });
 
@@ -237,6 +279,7 @@ const detalle = (p: Partial<PedidoDetalle> = {}): PedidoDetalle => ({
   clienteNombre: "Ana",
   clienteTelefono: "5491123456789",
   lavaderoNombre: "Espuma",
+  createdAt: new Date(),
   ...p,
 });
 
@@ -276,7 +319,7 @@ describe("SeccionEstado", () => {
     vi.mocked(obtenerTienePagosVigentes).mockResolvedValue(true);
     const el = (await SeccionEstado({ pedidoId: 5 })) as ReactElement;
     expect(el.type).toBe(ControlesEstado);
-    expect(el.props).toEqual({ pedidoId: 5, estado, saldo: 3000, tienePagosVigentes: true, avisoHref });
+    expect(el.props).toEqual({ pedidoId: 5, estado, saldo: 3000, tienePagosVigentes: true, avisoHref, cliente: "Ana" });
   });
 });
 

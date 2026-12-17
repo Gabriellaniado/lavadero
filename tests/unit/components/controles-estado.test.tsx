@@ -31,6 +31,7 @@ const props = (p: Partial<Props> = {}): Props => ({
   saldo: 5000,
   tienePagosVigentes: false,
   avisoHref: null,
+  cliente: "Ana",
   ...p,
 });
 const montar = (p: Partial<Props> = {}) => render(<ControlesEstado {...props(p)} />);
@@ -124,34 +125,40 @@ describe("qué botón aparece (tabla de H10)", () => {
 
 describe("acciones", () => {
   it.each([
-    ["Ya está lista", { estado: "recibido" }, marcarListoAction],
-    ["Entregar", { estado: "listo", saldo: 0 }, entregarAction],
-  ] as const)("%s llama a su action con el pedido", async (boton, p, accion) => {
+    [["Ya está lista"], { estado: "recibido" }, marcarListoAction],
+    [["Entregar", "Sí, entregar"], { estado: "listo", saldo: 0 }, entregarAction],
+  ] as const)("%j llama a su action con el pedido", async (toques, p, accion) => {
     vi.mocked(accion).mockResolvedValue({ ok: true });
     montar(p);
-    await click(boton);
+    for (const t of toques) await click(t);
     expect(accion).toHaveBeenCalledWith(7);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["Ya está lista", "Actualizando...", { estado: "recibido" }, marcarListoAction],
-    ["Entregar", "Entregando...", { estado: "listo", saldo: 0 }, entregarAction],
-  ] as const)("%s queda deshabilitado mientras está pendiente", async (boton, texto, p, accion) => {
+  it("Ya está lista queda deshabilitado mientras está pendiente", async () => {
     let resolver!: (v: { ok: true }) => void;
-    vi.mocked(accion).mockReturnValue(new Promise((r) => (resolver = r)));
-    montar(p);
-    await click(boton);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: texto }).disabled).toBe(true);
+    vi.mocked(marcarListoAction).mockReturnValue(new Promise((r) => (resolver = r)));
+    montar();
+    await click("Ya está lista");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Actualizando..." }).disabled).toBe(true);
     await act(async () => resolver({ ok: true }));
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: boton }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Ya está lista" }).disabled).toBe(false);
+  });
+
+  it("Ya está lista es de un toque: no pregunta nada", async () => {
+    vi.mocked(marcarListoAction).mockResolvedValue({ ok: true });
+    montar();
+    await click("Ya está lista");
+    expect(marcarListoAction).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/¿/)).toBeNull();
   });
 
   it("error de negocio: muestra el mensaje y refresca", async () => {
     vi.mocked(entregarAction).mockResolvedValue({ ok: false, codigo: "SALDO_PENDIENTE", mensaje: "Debe plata" });
     montar({ estado: "listo", saldo: 0 });
     await click("Entregar");
+    await click("Sí, entregar");
     expect(screen.getByRole("alert").textContent).toBe("Debe plata");
     expect(router.refresh).toHaveBeenCalledOnce();
   });
@@ -168,6 +175,7 @@ describe("acciones", () => {
     vi.mocked(entregarAction).mockResolvedValue({ ok: false, codigo: "SALDO_PENDIENTE", mensaje: "Debe plata" });
     const { rerender } = montar({ estado: "listo", saldo: 0 });
     await click("Entregar");
+    await click("Sí, entregar");
 
     rerender(<ControlesEstado {...props({ estado: "listo", saldo: 800 })} />);
     expect(screen.getByRole("alert").textContent).toBe("Debe plata");
@@ -182,6 +190,72 @@ describe("acciones", () => {
     await click("Ya está lista");
     await click("Ya está lista");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("entregar", () => {
+  const listo = { estado: "listo", saldo: 0 } as const;
+
+  it.each(["Ana", "Juan Gómez"])("pregunta antes, con el nombre del cliente (%s), y no llama a la action", async (cliente) => {
+    montar({ ...listo, cliente });
+    await click("Entregar");
+    screen.getByText(`¿Le entregaste la ropa a ${cliente}?`);
+    screen.getByRole("button", { name: "Sí, entregar" });
+    screen.getByRole("button", { name: "No" });
+    expect(entregarAction).not.toHaveBeenCalled();
+  });
+
+  it("No cierra la pregunta sin entregar", async () => {
+    montar(listo);
+    await click("Entregar");
+    await click("No");
+    expect(screen.queryByText(/¿Le entregaste/)).toBeNull();
+    screen.getByRole("button", { name: "Entregar" });
+    expect(entregarAction).not.toHaveBeenCalled();
+  });
+
+  it("Sí, entregar llama una sola vez a la action", async () => {
+    vi.mocked(entregarAction).mockResolvedValue({ ok: true });
+    montar(listo);
+    await click("Entregar");
+    await click("Sí, entregar");
+    expect(entregarAction).toHaveBeenCalledExactlyOnceWith(7);
+  });
+
+  it("mientras entrega, los dos botones quedan deshabilitados", async () => {
+    let resolver!: (v: { ok: true }) => void;
+    vi.mocked(entregarAction).mockReturnValue(new Promise((r) => (resolver = r)));
+    montar(listo);
+    await click("Entregar");
+    await click("Sí, entregar");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Entregando..." }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "No" }).disabled).toBe(true);
+    await act(async () => resolver({ ok: true }));
+  });
+
+  it("si cambian los datos del pedido, la pregunta abierta se cierra", async () => {
+    const { rerender } = montar(listo);
+    await click("Entregar");
+    rerender(<ControlesEstado {...props({ estado: "entregado", saldo: 0 })} />);
+    expect(screen.queryByText(/¿Le entregaste/)).toBeNull();
+  });
+});
+
+describe("cancelar con pagos vigentes", () => {
+  const aviso = "Para cancelar, anulá antes los pagos.";
+
+  it.each<[Props["estado"], boolean, boolean]>([
+    ["recibido", true, true],
+    ["listo", true, true],
+    ["recibido", false, false],
+    ["listo", false, false],
+    ["entregado", true, false],
+    ["cancelado", true, false],
+    ["cancelado", false, false],
+  ])("%s, pagos vigentes %s → se lee el aviso: %s", (estado, tienePagosVigentes, visible) => {
+    montar({ estado, tienePagosVigentes });
+    expect(screen.queryByText(aviso) !== null).toBe(visible);
+    if (visible) expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
   });
 });
 
