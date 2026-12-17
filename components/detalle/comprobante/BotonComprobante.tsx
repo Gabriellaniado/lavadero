@@ -1,3 +1,7 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+
 type Props = {
   href: string | null;
   numero: number;
@@ -11,6 +15,8 @@ const CLASE_LINK =
   "mx-auto flex min-h-[44px] w-fit items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium text-secundario underline decoration-secundario/40 underline-offset-4 transition-colors duration-150 hover:text-tinta hover:decoration-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accion motion-reduce:transition-none";
 
 export function BotonComprobante({ href, numero, variante = "boton" }: Props) {
+  const router = useRouter();
+
   if (!href) {
     return (
       <p className="rounded-tarjeta bg-superficie px-4 py-3 text-center text-sm text-secundario shadow-suave">
@@ -27,6 +33,7 @@ export function BotonComprobante({ href, numero, variante = "boton" }: Props) {
       target="_blank"
       rel="noopener noreferrer"
       data-variante={variante}
+      onClick={() => router.push("/pedidos")}
       className={esBoton ? CLASE_BOTON : CLASE_LINK}
     >
       <svg

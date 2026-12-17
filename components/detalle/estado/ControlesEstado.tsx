@@ -57,6 +57,7 @@ export function ControlesEstado({
       href={avisoHref}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={() => router.push("/pedidos")}
       className="flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-full bg-whatsapp px-5 py-3.5 text-lg font-bold text-white shadow-suave transition-[transform,background-color] duration-150 ease-out hover:bg-whatsapp/90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-whatsapp motion-reduce:transition-none motion-reduce:active:scale-100"
     >
       <svg
