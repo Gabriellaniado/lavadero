@@ -63,6 +63,10 @@ test.describe("pedidos y cobros", () => {
 
     await pagar(page, "3.000", "Efectivo");
     await falta(page, "$5.000");
+    await expect(link(page, "Mandarle el comprobante")).toHaveAttribute(
+      "href",
+      new RegExp(encodeURIComponent("Seña: $3.000").replaceAll("$", "\\$")),
+    );
 
     await boton(page, "Ya está lista").click();
     await esperarPaso(page, "Listo");

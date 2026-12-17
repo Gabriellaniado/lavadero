@@ -26,7 +26,6 @@ import { ErrorDominio } from "@/lib/errors";
 import { contarPedidosPorEstado, listarPedidos } from "@/lib/pedidos/buscar";
 import { saldoDePedido } from "@/lib/saldo";
 import { requireLavaderoId } from "@/lib/session";
-import { fakeDb } from "../helpers/fakeDb";
 
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -228,19 +227,77 @@ describe("guardado", () => {
   });
 
   it("busca por id y lavadero de la sesión; si no está, 404", async () => {
-    const f = fakeDb([[]]);
-    vi.mocked(getDb).mockReturnValue(f.db);
+    vi.mocked(obtenerPedidoDetalle).mockResolvedValue(null);
     await expect(GuardadoPage(props("5"))).rejects.toThrow("NOT_FOUND");
-    expect(f.where(0).params).toEqual([5, 1]);
+    expect(obtenerPedidoDetalle).toHaveBeenCalledWith(1, 5);
   });
 
   it("muestra el número para la bolsa y los dos caminos", async () => {
-    vi.mocked(getDb).mockReturnValue(fakeDb([[{ id: 5, numero: 12 }]]).db);
     render(await GuardadoPage(props("5")));
     expect(screen.getByTestId("numero-bolsa").textContent).toBe("12");
     expect(screen.getByRole("link", { name: "Ver el pedido" }).getAttribute("href")).toBe("/pedidos/5");
     expect(screen.getByRole("link", { name: "Ir al inicio" }).getAttribute("href")).toBe("/pedidos");
     expect(screen.queryByRole("link", { name: "Cargar otro" })).toBeNull();
+  });
+});
+
+describe.each([
+  ["/pedidos/5", DetallePage],
+  ["/pedidos/5/guardado", GuardadoPage],
+])("comprobante por WhatsApp en %s", (_ruta, Page) => {
+  const abrir = async (p: Partial<PedidoDetalle> = {}, saldo = 5000) => {
+    vi.mocked(obtenerPedidoDetalle).mockResolvedValue(detalle(p));
+    vi.mocked(saldoDePedido).mockResolvedValue(saldo);
+    return render(await Page(props("5")));
+  };
+  const mensaje = () => {
+    const href = screen.getByRole("link", { name: "Mandarle el comprobante" }).getAttribute("href")!;
+    expect(href).toMatch(/^https:\/\/wa\.me\/5491123456789\?text=/);
+    return new URL(href).searchParams.get("text")!;
+  };
+
+  it.each(["recibido", "listo"] as const)("%s: botón con el mensaje del pedido", async (estado) => {
+    await abrir({ estado });
+    expect(saldoDePedido).toHaveBeenCalledWith(getDb(), 1, 5);
+    const t = mensaje();
+    for (const dato of ["Espuma", "Ana", "#12", "$8.000", "Seña: $3.000", "Resta: $5.000"]) {
+      expect(t).toContain(dato);
+    }
+  });
+
+  it("sin pagos vigentes el mensaje no menciona la seña", async () => {
+    await abrir({}, 8000);
+    expect(mensaje()).not.toMatch(/seña|resta/i);
+  });
+
+  it("con todo pago el mensaje dice Pagado", async () => {
+    await abrir({}, 0);
+    expect(mensaje()).toContain("Pagado");
+  });
+
+  it("se puede volver a mandar, con la seña cargada después", async () => {
+    const primera = await abrir({}, 8000);
+    expect(mensaje()).not.toContain("Seña");
+    primera.unmount();
+    await abrir({}, 5000);
+    expect(mensaje()).toContain("Seña: $3.000");
+  });
+
+  it.each(["recibido", "listo"] as const)("%s sin teléfono: sin botón y con el papelito", async (estado) => {
+    await abrir({ estado, clienteTelefono: null, numero: 42 });
+    expect(screen.queryByRole("link", { name: "Mandarle el comprobante" })).toBeNull();
+    screen.getByText("Sin teléfono: anotale el #42 en un papelito para que retire.");
+  });
+
+  it.each(["entregado", "cancelado"] as const)("%s: ni botón ni papelito", async (estado) => {
+    await abrir({ estado });
+    expect(screen.queryByRole("link", { name: "Mandarle el comprobante" })).toBeNull();
+    expect(screen.queryByText(/anotale el/)).toBeNull();
+  });
+
+  it.each(["entregado", "cancelado"] as const)("%s sin teléfono: tampoco el papelito", async (estado) => {
+    await abrir({ estado, clienteTelefono: null });
+    expect(screen.queryByText(/anotale el/)).toBeNull();
   });
 });
 
