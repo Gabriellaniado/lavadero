@@ -23,13 +23,14 @@ export default async function PagosPedidoPage({
     notFound();
   }
 
-  const pedido = await obtenerPedidoDetalle(lavaderoId, pedidoId);
+  const [pedido, listaPagos] = await Promise.all([
+    obtenerPedidoDetalle(lavaderoId, pedidoId),
+    obtenerPagosDePedido(lavaderoId, pedidoId),
+  ]);
 
   if (!pedido) {
     notFound();
   }
-
-  const listaPagos = await obtenerPagosDePedido(lavaderoId, pedido.id);
 
   return (
     <div className="space-y-5">

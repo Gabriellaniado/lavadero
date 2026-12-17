@@ -34,7 +34,7 @@ function escaparLike(valor: string): string {
 export async function listarPedidos(
   db: Db,
   lavaderoId: number,
-  filtro?: { estado?: Estado; texto?: string },
+  filtro?: { estado?: Estado; texto?: string; limite?: number },
 ): Promise<PedidoResumen[]> {
   const condiciones: SQL[] = [eq(pedidos.lavaderoId, lavaderoId)];
   const texto = filtro?.texto?.trim();
@@ -74,7 +74,7 @@ export async function listarPedidos(
     }
   }
 
-  const filas = await db
+  const consulta = db
     .select({
       id: pedidos.id,
       numero: pedidos.numero,
@@ -113,6 +113,11 @@ export async function listarPedidos(
       clientes.telefono,
     )
     .orderBy(desc(pedidos.numero));
+
+  const filas =
+    filtro?.limite !== undefined
+      ? await consulta.limit(filtro.limite)
+      : await consulta;
 
   return filas.map((fila) => ({
     id: fila.id,

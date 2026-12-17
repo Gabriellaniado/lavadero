@@ -2,12 +2,11 @@ import { notFound, redirect } from "next/navigation";
 import { BarraPedido } from "@/components/detalle/BarraPedido";
 import {
   obtenerPedidoDetalle,
+  obtenerSaldoDePedido,
   parsearPedidoId,
 } from "@/components/detalle/datos";
 import { formatearPesos } from "@/components/detalle/formato";
 import { FormularioPago } from "@/components/detalle/pagos/FormularioPago";
-import { getDb } from "@/db/client";
-import { saldoDePedido } from "@/lib/saldo";
 import { requireLavaderoId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -25,13 +24,14 @@ export default async function CobrarPedidoPage({
     notFound();
   }
 
-  const pedido = await obtenerPedidoDetalle(lavaderoId, pedidoId);
+  const [pedido, saldo] = await Promise.all([
+    obtenerPedidoDetalle(lavaderoId, pedidoId),
+    obtenerSaldoDePedido(lavaderoId, pedidoId),
+  ]);
 
-  if (!pedido) {
+  if (!pedido || saldo === null) {
     notFound();
   }
-
-  const saldo = await saldoDePedido(getDb(), lavaderoId, pedido.id);
 
   if (pedido.estado === "cancelado" || saldo <= 0) {
     redirect(`/pedidos/${pedido.id}`);

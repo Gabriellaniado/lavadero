@@ -8,6 +8,8 @@ import {
   pagos,
   pedidos,
 } from "@/db/schema";
+import { ErrorDominio } from "@/lib/errors";
+import { saldoDePedido } from "@/lib/saldo";
 
 const MAX_INT4 = 2147483647;
 
@@ -102,4 +104,18 @@ export async function obtenerPagosDePedido(
     .from(pagos)
     .where(and(eq(pagos.pedidoId, pedidoId), eq(pagos.lavaderoId, lavaderoId)))
     .orderBy(asc(pagos.createdAt), asc(pagos.id));
+}
+
+export async function obtenerSaldoDePedido(
+  lavaderoId: number,
+  pedidoId: number,
+): Promise<number | null> {
+  try {
+    return await saldoDePedido(getDb(), lavaderoId, pedidoId);
+  } catch (err) {
+    if (err instanceof ErrorDominio && err.codigo === "NO_ENCONTRADO") {
+      return null;
+    }
+    throw err;
+  }
 }

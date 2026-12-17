@@ -3,11 +3,10 @@ import { notFound } from "next/navigation";
 import { BotonComprobante } from "@/components/detalle/comprobante/BotonComprobante";
 import {
   obtenerPedidoDetalle,
+  obtenerSaldoDePedido,
   parsearPedidoId,
 } from "@/components/detalle/datos";
-import { getDb } from "@/db/client";
 import { linkComprobante } from "@/lib/comprobante";
-import { saldoDePedido } from "@/lib/saldo";
 import { requireLavaderoId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -25,9 +24,12 @@ export default async function PedidoGuardadoPage({
     notFound();
   }
 
-  const pedido = await obtenerPedidoDetalle(lavaderoId, pedidoId);
+  const [pedido, saldo] = await Promise.all([
+    obtenerPedidoDetalle(lavaderoId, pedidoId),
+    obtenerSaldoDePedido(lavaderoId, pedidoId),
+  ]);
 
-  if (!pedido) {
+  if (!pedido || saldo === null) {
     notFound();
   }
 
@@ -40,7 +42,7 @@ export default async function PedidoGuardadoPage({
         numero: pedido.numero,
         lavadero: pedido.lavaderoNombre,
         total: pedido.total,
-        saldo: await saldoDePedido(getDb(), lavaderoId, pedido.id),
+        saldo,
       })
     : null;
 

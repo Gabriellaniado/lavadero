@@ -10,6 +10,8 @@ import { requireLavaderoId } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 const ESTADOS_VALIDOS: readonly Estado[] = estadoEnum.enumValues;
+const PASO_ENTREGADOS = 10;
+const MAX_VER = 1000;
 
 function parsearEstado(
   valor: string | string[] | undefined,
@@ -28,21 +30,49 @@ function parsearTexto(
   return limpio.length > 0 ? limpio : undefined;
 }
 
+function parsearVer(valor: string | string[] | undefined): number {
+  if (typeof valor !== "string") return PASO_ENTREGADOS;
+  const n = Number(valor.trim());
+  if (n === Number.POSITIVE_INFINITY) return MAX_VER;
+  if (!Number.isInteger(n) || n <= 0) return PASO_ENTREGADOS;
+  return Math.min(Math.max(n, PASO_ENTREGADOS), MAX_VER);
+}
+
 export default async function PedidosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ estado?: string | string[]; q?: string | string[] }>;
+  searchParams: Promise<{
+    estado?: string | string[];
+    q?: string | string[];
+    ver?: string | string[];
+  }>;
 }) {
   const lavaderoId = await requireLavaderoId();
   const params = await searchParams;
   const estado = parsearEstado(params.estado);
   const texto = parsearTexto(params.q);
+  const ver = estado === "entregado" ? parsearVer(params.ver) : undefined;
+  const filtro =
+    ver !== undefined ? { estado, texto, limite: ver + 1 } : { estado, texto };
 
   const db = getDb();
   const [pedidos, conteos] = await Promise.all([
-    listarPedidos(db, lavaderoId, { estado, texto }),
+    listarPedidos(db, lavaderoId, filtro),
     contarPedidosPorEstado(db, lavaderoId),
   ]);
+
+  let pedidosVisibles = pedidos;
+  let verMasHref: string | undefined;
+  if (ver !== undefined && pedidos.length > ver) {
+    pedidosVisibles = pedidos.slice(0, ver);
+    const verMasParams = new URLSearchParams();
+    verMasParams.set("estado", "entregado");
+    if (texto) {
+      verMasParams.set("q", texto);
+    }
+    verMasParams.set("ver", String(ver + PASO_ENTREGADOS));
+    verMasHref = `/pedidos?${verMasParams.toString()}`;
+  }
 
   return (
     <section className="space-y-4">
@@ -60,7 +90,11 @@ export default async function PedidosPage({
 
       <BuscadorPedidos estado={estado} valorInicial={texto ?? ""} />
       <PestanasEstado estadoActual={estado} texto={texto} conteos={conteos} />
-      <ListaPedidos pedidos={pedidos} hayFiltro={Boolean(estado || texto)} />
+      <ListaPedidos
+        pedidos={pedidosVisibles}
+        hayFiltro={Boolean(estado || texto)}
+        verMasHref={verMasHref}
+      />
     </section>
   );
 }

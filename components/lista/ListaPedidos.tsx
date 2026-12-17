@@ -40,9 +40,10 @@ function inicialDeCliente(nombre: string): string {
 type Props = {
   pedidos: PedidoResumen[];
   hayFiltro: boolean;
+  verMasHref?: string;
 };
 
-export function ListaPedidos({ pedidos, hayFiltro }: Props) {
+export function ListaPedidos({ pedidos, hayFiltro, verMasHref }: Props) {
   if (pedidos.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center shadow-xs">
@@ -62,7 +63,8 @@ export function ListaPedidos({ pedidos, hayFiltro }: Props) {
   }
 
   return (
-    <ul className="space-y-3">
+    <div className="space-y-3">
+      <ul className="space-y-3">
       {pedidos.map((pedido) => {
         const estilo = ESTILO_ESTADO[pedido.estado];
 
@@ -120,6 +122,16 @@ export function ListaPedidos({ pedidos, hayFiltro }: Props) {
           </li>
         );
       })}
-    </ul>
+      </ul>
+      {verMasHref ? (
+        <Link
+          href={verMasHref}
+          scroll={false}
+          className="flex min-h-12 w-full items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-sky-700 shadow-xs transition-colors duration-150 ease-out hover:bg-slate-50 active:scale-[0.98]"
+        >
+          Ver más
+        </Link>
+      ) : null}
+    </div>
   );
 }

@@ -3,16 +3,15 @@ import { BarraPedido } from "@/components/detalle/BarraPedido";
 import { BotonComprobante } from "@/components/detalle/comprobante/BotonComprobante";
 import {
   obtenerPedidoDetalle,
+  obtenerSaldoDePedido,
   obtenerTienePagosVigentes,
   parsearPedidoId,
 } from "@/components/detalle/datos";
 import { ControlesEstado } from "@/components/detalle/estado/ControlesEstado";
 import { formatearPesos } from "@/components/detalle/formato";
 import { PasosPedido } from "@/components/detalle/PasosPedido";
-import { getDb } from "@/db/client";
 import { linkAviso } from "@/lib/aviso";
 import { linkComprobante } from "@/lib/comprobante";
-import { saldoDePedido } from "@/lib/saldo";
 import { requireLavaderoId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -30,17 +29,15 @@ export default async function DetallePedidoPage({
     notFound();
   }
 
-  const pedido = await obtenerPedidoDetalle(lavaderoId, pedidoId);
+  const [pedido, saldo, tienePagosVigentes] = await Promise.all([
+    obtenerPedidoDetalle(lavaderoId, pedidoId),
+    obtenerSaldoDePedido(lavaderoId, pedidoId),
+    obtenerTienePagosVigentes(lavaderoId, pedidoId),
+  ]);
 
-  if (!pedido) {
+  if (!pedido || saldo === null) {
     notFound();
   }
-
-  const db = getDb();
-  const [saldo, tienePagosVigentes] = await Promise.all([
-    saldoDePedido(db, lavaderoId, pedido.id),
-    obtenerTienePagosVigentes(lavaderoId, pedido.id),
-  ]);
 
   const avisoHref =
     pedido.estado === "listo"
