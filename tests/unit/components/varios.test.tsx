@@ -93,11 +93,11 @@ describe("ShellApp", () => {
   });
 
   it.each(["/pedidos", "/pedidos/nuevo", "/caja"])(
-    "en %s el botón Nuevo del menú es siempre azul con texto blanco",
+    "en %s el botón Nuevo del menú está siempre resaltado con texto blanco",
     (path) => {
       montar(path);
       const nuevo = screen.getByRole("link", { name: /Nuevo/ });
-      expect(nuevo.className).toContain("bg-sky-700");
+      expect(nuevo.className).toContain("bg-accion");
       expect(nuevo.className).toContain("text-white");
     },
   );
