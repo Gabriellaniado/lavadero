@@ -22,6 +22,13 @@
       "when": 1797478116818,
       "tag": "0002_smiling_sleepwalker",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797531272159,
+      "tag": "0003_naive_otto_octavius",
+      "breakpoints": true
     }
   ]
 }

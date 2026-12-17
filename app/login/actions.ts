@@ -1,9 +1,12 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { autenticar } from "@/lib/auth";
-import { limpiarIntentos, registrarIntento } from "@/lib/intentos-login";
+import { registrarExito, registrarIntento } from "@/lib/intentos-login";
+import { ipDelCliente } from "@/lib/ip";
+import { crearSesion } from "@/lib/sesiones";
 import { getSession } from "@/lib/session";
 
 export type EstadoLogin = {
@@ -26,7 +29,8 @@ export async function iniciarSesion(
   }
 
   const db = getDb();
-  const permitido = await registrarIntento(db, usuario, new Date());
+  const ip = ipDelCliente(await headers());
+  const permitido = await registrarIntento(db, usuario, ip, new Date());
   if (!permitido) {
     return { error: "Demasiados intentos. Probá de nuevo en 15 minutos." };
   }
@@ -36,10 +40,12 @@ export async function iniciarSesion(
     return { error: "Usuario o contraseña incorrectos." };
   }
 
-  await limpiarIntentos(db, usuario);
+  await registrarExito(db, usuario, ip);
+  const sesionId = await crearSesion(db, resultado.lavaderoId, new Date());
 
   const session = await getSession();
   session.lavaderoId = resultado.lavaderoId;
+  session.sesionId = sesionId;
   await session.save();
 
   redirect("/pedidos");

@@ -3,34 +3,47 @@ import type { Db } from "@/db/client";
 import { intentosLogin } from "@/db/schema";
 
 export const MAX_INTENTOS = 5;
+export const MAX_FALLOS_IP = 20;
 export const VENTANA_MS = 15 * 60 * 1000;
 
 function normalizarUsuario(usuario: string): string {
   return usuario.trim().toLowerCase();
 }
 
+function claveUsuarioIp(usuario: string, ip: string): string {
+  return `u:${normalizarUsuario(usuario)}|${ip}`;
+}
+
+function claveDeIp(ip: string): string {
+  return `ip:${ip}`;
+}
+
 /**
- * Cuenta un intento de login para `usuario` (recortado y en minúsculas) de forma atómica.
- * Devuelve true si se puede verificar la contraseña: los primeros MAX_INTENTOS de la ventana.
+ * Cuenta un intento de login en las claves usuario+IP e IP de forma atómica,
+ * tras borrar las filas con ventana vencida.
+ * Devuelve true sólo si ninguna clave superó su tope (MAX_INTENTOS / MAX_FALLOS_IP).
  * La ventana arranca con el primer intento, no se extiende con los siguientes y, vencida
  * (ahora - desde >= VENTANA_MS), el contador vuelve a 1.
  */
 export async function registrarIntento(
   db: Db,
   usuario: string,
+  ip: string,
   ahora: Date,
 ): Promise<boolean> {
-  const usuarioNormalizado = normalizarUsuario(usuario);
+  const claveUsuario = claveUsuarioIp(usuario, ip);
+  const claveIp = claveDeIp(ip);
   const limite = new Date(ahora.getTime() - VENTANA_MS);
   const ventanaVencida = lte(intentosLogin.desde, limite);
 
-  const [fila] = await db
+  await db.delete(intentosLogin).where(ventanaVencida);
+
+  const filas = await db
     .insert(intentosLogin)
-    .values({
-      usuario: usuarioNormalizado,
-      intentos: 1,
-      desde: ahora,
-    })
+    .values([
+      { usuario: claveIp, intentos: 1, desde: ahora },
+      { usuario: claveUsuario, intentos: 1, desde: ahora },
+    ])
     .onConflictDoUpdate({
       target: intentosLogin.usuario,
       set: {
@@ -38,14 +51,35 @@ export async function registrarIntento(
         desde: sql`case when ${ventanaVencida} then excluded.desde else ${intentosLogin.desde} end`,
       },
     })
-    .returning({ intentos: intentosLogin.intentos });
+    .returning({
+      usuario: intentosLogin.usuario,
+      intentos: intentosLogin.intentos,
+    });
 
-  return fila.intentos <= MAX_INTENTOS;
+  return (
+    filas.length === 2 &&
+    filas.every((f) =>
+      f.usuario === claveUsuario
+        ? f.intentos <= MAX_INTENTOS
+        : f.intentos <= MAX_FALLOS_IP,
+    )
+  );
 }
 
-/** Borra el contador del usuario (se llama tras un login bueno). */
-export async function limpiarIntentos(db: Db, usuario: string): Promise<void> {
+/** Borra el contador de usuario+IP y descuenta 1 de la clave IP (nunca bajo 0). */
+export async function registrarExito(
+  db: Db,
+  usuario: string,
+  ip: string,
+): Promise<void> {
   await db
     .delete(intentosLogin)
-    .where(eq(intentosLogin.usuario, normalizarUsuario(usuario)));
+    .where(eq(intentosLogin.usuario, claveUsuarioIp(usuario, ip)));
+
+  await db
+    .update(intentosLogin)
+    .set({
+      intentos: sql`greatest(0, ${intentosLogin.intentos} - 1)`,
+    })
+    .where(eq(intentosLogin.usuario, claveDeIp(ip)));
 }

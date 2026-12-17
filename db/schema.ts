@@ -89,9 +89,17 @@ export const pagos = pgTable("pagos", {
   anuladoAt: timestamp("anulado_at", { withTimezone: true }),
 });
 
-// Intentos de login por usuario normalizado, exista o no (sin FK).
+// Intentos de login por clave usuario+IP o IP, exista o no (sin FK).
 export const intentosLogin = pgTable("intentos_login", {
   usuario: text("usuario").primaryKey(),
   intentos: integer("intentos").notNull(),
   desde: timestamp("desde", { withTimezone: true }).notNull(),
+});
+
+export const sesiones = pgTable("sesiones", {
+  id: text("id").primaryKey(),
+  lavaderoId: integer("lavadero_id")
+    .notNull()
+    .references(() => lavaderos.id),
+  expiraAt: timestamp("expira_at", { withTimezone: true }).notNull(),
 });
