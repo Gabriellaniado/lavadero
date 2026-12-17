@@ -95,22 +95,30 @@ export async function volver(page: Page, id = 1): Promise<void> {
 
 export async function llenarAlta(
   page: Page,
-  datos: { nombre?: string; telefono?: string; total?: string } = {},
+  datos: { nombre?: string; telefono?: string; total?: string; senia?: { monto: string; medio: string } } = {},
 ): Promise<void> {
   await page.getByLabel("Nombre", { exact: true }).fill(datos.nombre ?? "Ana Pérez");
   await page.getByLabel("Teléfono").fill(datos.telefono ?? "011 15-2345-6789");
   await page.getByLabel("Total").fill(datos.total ?? "8.000");
+  if (datos.senia) {
+    await page.getByLabel(/^Seña/).fill(datos.senia.monto);
+    await elegir(page, datos.senia.medio);
+  }
 }
 
 /** Carga el primer pedido por la interfaz y deja la página adentro de /pedidos/1. */
-export async function cargarPedido(page: Page, total = "8.000"): Promise<void> {
+export async function cargarPedido(
+  page: Page,
+  total = "8.000",
+  senia?: { monto: string; medio: string; falta: string },
+): Promise<void> {
   await ir(page, "/pedidos/nuevo");
-  await llenarAlta(page, { total });
+  await llenarAlta(page, { total, senia });
   await boton(page, "Guardar pedido").click();
   await expect(page).toHaveURL(/\/pedidos\/1\/guardado$/);
   await link(page, "Ver el pedido").click();
   await expect(page).toHaveURL(/\/pedidos\/1$/);
-  await falta(page, `$${total}`);
+  await falta(page, senia?.falta ?? `$${total}`);
   await page.waitForLoadState("networkidle");
 }
 

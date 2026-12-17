@@ -45,10 +45,10 @@ describe("alta sin verificación", () => {
 });
 
 describe("guardar", () => {
-  it("muestra los campos en orden: Nombre, Teléfono, Total", () => {
+  it("muestra los campos en orden: Nombre, Teléfono, Total, Seña", () => {
     const { container } = render(<FormularioNuevoPedido />);
     const campos = Array.from(container.querySelectorAll("input")).map((i) => i.name);
-    expect(campos).toEqual(["nombre", "telefono", "total"]);
+    expect(campos).toEqual(["nombre", "telefono", "total", "senia"]);
   });
 
   const completar = () => {
@@ -62,7 +62,7 @@ describe("guardar", () => {
     render(<FormularioNuevoPedido />);
     completar();
     await click("Guardar pedido");
-    expect(enviado(0)).toEqual({ telefono: "1123456789", nombre: "Carla", total: "5.000" });
+    expect(enviado(0)).toEqual({ telefono: "1123456789", nombre: "Carla", total: "5.000", senia: "" });
   });
 
   it("deshabilita el botón mientras guarda", async () => {
@@ -84,3 +84,68 @@ describe("guardar", () => {
   });
 });
 
+
+describe("seña", () => {
+  const senia = () => campo(/^Seña \(\$\)\s*\(opcional\)$/);
+  const medios = ["Efectivo", "Transferencia / Mercado Pago", "Tarjeta"];
+  const radio = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name });
+
+  it("el campo se llama senia", () => {
+    render(<FormularioNuevoPedido />);
+    expect(senia().name).toBe("senia");
+  });
+
+  it("sin nada escrito no se muestran los medios", () => {
+    render(<FormularioNuevoPedido />);
+    senia();
+    expect(screen.queryAllByRole("radio", { hidden: true })).toHaveLength(0);
+  });
+
+  it("al escribir aparecen los tres medios, ninguno preseleccionado", () => {
+    render(<FormularioNuevoPedido />);
+    escribir(senia(), "3.000");
+    const radios = medios.map(radio);
+    expect(screen.getAllByRole("radio")).toEqual(radios);
+    expect(radios.map((r) => r.name)).toEqual(["medio", "medio", "medio"]);
+    expect(radios.map((r) => r.value)).toEqual(["efectivo", "transferencia", "tarjeta"]);
+    expect(radios.some((r) => r.checked)).toBe(false);
+  });
+
+  it("al borrar la seña desaparecen y no se envía el medio", async () => {
+    vi.mocked(crearPedidoAction).mockResolvedValue({ ok: true });
+    render(<FormularioNuevoPedido />);
+    escribir(campo("Nombre"), "Carla");
+    escribir(campo("Total ($)"), "5.000");
+    escribir(senia(), "3.000");
+    fireEvent.click(radio("Efectivo"));
+    escribir(senia(), "");
+    expect(screen.queryAllByRole("radio", { hidden: true })).toHaveLength(0);
+    await click("Guardar pedido");
+    expect(enviado(0)).toEqual({ telefono: "", nombre: "Carla", total: "5.000", senia: "" });
+  });
+
+  it("envía la seña con el medio elegido", async () => {
+    vi.mocked(crearPedidoAction).mockResolvedValue({ ok: true });
+    render(<FormularioNuevoPedido />);
+    escribir(campo("Nombre"), "Carla");
+    escribir(campo("Total ($)"), "5.000");
+    escribir(senia(), "2.000");
+    fireEvent.click(radio("Transferencia / Mercado Pago"));
+    await click("Guardar pedido");
+    expect(enviado(0)).toEqual({ telefono: "", nombre: "Carla", total: "5.000", senia: "2.000", medio: "transferencia" });
+  });
+
+  it("ante un error conserva lo escrito y el medio elegido", async () => {
+    vi.mocked(crearPedidoAction).mockResolvedValue({ ok: false, codigo: "SUPERA_SALDO", mensaje: "Supera" });
+    render(<FormularioNuevoPedido />);
+    escribir(tel(), "1123456789");
+    escribir(campo("Nombre"), "Carla");
+    escribir(campo("Total ($)"), "5.000");
+    escribir(senia(), "6.000");
+    fireEvent.click(radio("Tarjeta"));
+    await click("Guardar pedido");
+    expect(screen.getByRole("alert").textContent).toBe("Supera");
+    expect([campo("Nombre").value, tel().value, campo("Total ($)").value, senia().value]).toEqual(["Carla", "1123456789", "5.000", "6.000"]);
+    expect(medios.map((m) => radio(m).checked)).toEqual([false, false, true]);
+  });
+});

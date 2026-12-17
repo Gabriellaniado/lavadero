@@ -167,6 +167,51 @@ describe("crearPedidoAction", () => {
     expect(crearPedido).toHaveBeenCalledWith(db, 1, { nombre, telefono: "1123456789", total: 5000 });
   });
 
+  it.each([
+    ["3.000", "efectivo", 3000],
+    ["$2.500", "transferencia", 2500],
+    ["5000", "tarjeta", 5000],
+  ])("seña %j en %s se pasa a crearPedido", async (senia, medio, monto) => {
+    await expect(crear({ ...datos, senia, medio })).rejects.toThrow("REDIRECT:/pedidos/77/guardado");
+    expect(crearPedido).toHaveBeenCalledWith(db, 1, { nombre: "Ana", telefono: "1123456789", total: 5000, senia: { monto, medio } });
+    expect(revalidadas()).toEqual(["/pedidos", "/caja"]);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["vacía", { senia: "" }],
+    ["en blanco", { senia: "   " }],
+    ["vacía con un medio colgado", { senia: "", medio: "efectivo" }],
+  ])("seña %s: crea sin seña", async (_caso, campos) => {
+    await expect(crear({ ...datos, ...campos })).rejects.toThrow("REDIRECT:/pedidos/77/guardado");
+    expect(vi.mocked(crearPedido).mock.calls[0][2]).not.toHaveProperty("senia.monto");
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["no numérica", { senia: "abc", medio: "efectivo" }],
+    ["cero", { senia: "0", medio: "efectivo" }],
+    ["negativa", { senia: "-100", medio: "efectivo" }],
+    ["con decimales", { senia: "1,5", medio: "efectivo" }],
+    ["sin medio", { senia: "3.000" }],
+  ])("seña %s: DATOS_INVALIDOS sin crear", async (_caso, campos) => {
+    expect(await crear({ ...datos, ...campos }).catch((e: unknown) => String(e))).toMatchObject({ ok: false, codigo: "DATOS_INVALIDOS" });
+    expect(crearPedido).not.toHaveBeenCalled();
+    expect(revalidadas()).toEqual([]);
+  });
+
+  it("seña con un medio inválido: DATOS_INVALIDOS", async () => {
+    // Puede rechazarla la action o crearPedido: no se fija la capa.
+    vi.mocked(crearPedido).mockRejectedValue(new ErrorDominio("DATOS_INVALIDOS"));
+    expect(await crear({ ...datos, senia: "3.000", medio: "cheque" })).toMatchObject({ ok: false, codigo: "DATOS_INVALIDOS" });
+    expect(revalidadas()).toEqual([]);
+  });
+
+  it("seña mayor al total: SUPERA_SALDO se devuelve y no revalida", async () => {
+    vi.mocked(crearPedido).mockRejectedValue(new ErrorDominio("SUPERA_SALDO"));
+    expect(await crear({ ...datos, senia: "6.000", medio: "efectivo" })).toMatchObject({ ok: false, codigo: "SUPERA_SALDO" });
+    expect(crearPedido).toHaveBeenCalledOnce();
+    expect(revalidadas()).toEqual([]);
+  });
+
   it("error de dominio se devuelve y no revalida", async () => {
     vi.mocked(crearPedido).mockRejectedValue(new ErrorDominio("DATOS_INVALIDOS"));
     expect(await crear(datos)).toMatchObject({ ok: false, codigo: "DATOS_INVALIDOS" });

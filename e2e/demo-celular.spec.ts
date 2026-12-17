@@ -9,7 +9,6 @@ import {
   entrar,
   esperarPaso,
   esperarTachado,
-  falta,
   filaDePago,
   ir,
   limpiarBase,
@@ -53,16 +52,14 @@ async function verCaja(
 test.describe("pedidos y cobros", () => {
   test.beforeEach(async ({ page }) => {
     await entrar(page);
-    await cargarPedido(page);
   });
 
   test("pedido, seña, aviso por WhatsApp, saldo, entrega y caja por medio", async ({ page }) => {
+    await cargarPedido(page, "8.000", { monto: "3.000", medio: "Efectivo", falta: "$5.000" });
     await esperarPaso(page, "Recibido");
     const aviso = link(page, "Avisarle que está lista");
     await expect(aviso).toHaveCount(0);
 
-    await pagar(page, "3.000", "Efectivo");
-    await falta(page, "$5.000");
     await expect(link(page, "Mandarle el comprobante")).toHaveAttribute(
       "href",
       new RegExp(encodeURIComponent("Seña: $3.000").replaceAll("$", "\\$")),
@@ -110,6 +107,7 @@ test.describe("pedidos y cobros", () => {
   });
 
   test("anular un pago lo saca de la caja", async ({ page }) => {
+    await cargarPedido(page);
     await pagar(page, "3.000", "Efectivo");
     await pagar(page, "2.000", "Transferencia / Mercado Pago");
     await verCaja(page, {
@@ -143,6 +141,7 @@ test.describe("pedidos y cobros", () => {
   });
 
   test("un pedido sin pagos se puede cancelar", async ({ page }) => {
+    await cargarPedido(page);
     await link(page, "Ver pagos").click();
     await expect(page).toHaveURL(/\/pedidos\/1\/pagos$/);
     await expect(texto(page, "Todavía no pagó nada.")).toBeVisible();
