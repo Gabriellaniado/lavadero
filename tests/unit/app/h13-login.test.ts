@@ -75,4 +75,30 @@ describe("iniciarSesion: límite de intentos", () => {
     expect(await entrar(usuario, password)).toEqual({ error: "Ingresá tu usuario y contraseña." });
     expect(registrarIntento).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["usuario de 101 caracteres", "u".repeat(101), "secreta"],
+    ["contraseña de 1025 caracteres", "demo", "p".repeat(1025)],
+    ["usuario y contraseña pasados", "u".repeat(101), "p".repeat(1025)],
+  ])("%s: rechaza sin contar intento, autenticar ni abrir sesión", async (_caso, usuario, password) => {
+    vi.mocked(autenticar).mockResolvedValue({ lavaderoId: 1 });
+    expect(await entrar(usuario, password).catch((e: unknown) => String(e))).toEqual({
+      error: "Usuario o contraseña incorrectos.",
+    });
+    expect(registrarIntento).not.toHaveBeenCalled();
+    expect(autenticar).not.toHaveBeenCalled();
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["usuario de exactamente 100 caracteres", "u".repeat(100), "secreta"],
+    ["contraseña de exactamente 1024 caracteres", "demo", "p".repeat(1024)],
+    ["ambos en el límite", "u".repeat(100), "p".repeat(1024)],
+  ])("%s: sigue el flujo normal", async (_caso, usuario, password) => {
+    vi.mocked(autenticar).mockResolvedValue({ lavaderoId: 1 });
+    await expect(entrar(usuario, password)).rejects.toThrow("REDIRECT:/pedidos");
+    expect(registrarIntento).toHaveBeenCalledExactlyOnceWith(db, usuario, expect.any(Date));
+    expect(autenticar).toHaveBeenCalledExactlyOnceWith(db, usuario, password);
+    expect(getSession).toHaveBeenCalledOnce();
+  });
 });
