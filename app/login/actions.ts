@@ -21,6 +21,10 @@ export async function iniciarSesion(
     return { error: "Ingresá tu usuario y contraseña." };
   }
 
+  if (usuario.length > 100 || password.length > 1024) {
+    return { error: "Usuario o contraseña incorrectos." };
+  }
+
   const db = getDb();
   const permitido = await registrarIntento(db, usuario, new Date());
   if (!permitido) {
