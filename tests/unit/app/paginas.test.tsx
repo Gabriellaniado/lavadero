@@ -352,6 +352,219 @@ describe("lista de pedidos", () => {
   });
 });
 
+describe("lista de pedidos: últimos 10 sólo en Entregado", () => {
+  const abrir = async (params: Record<string, string | string[]>) =>
+    render(await PedidosPage({ searchParams: Promise.resolve(params) }));
+  const hay = (n: number) =>
+    vi.mocked(listarPedidos).mockResolvedValue(
+      Array.from({ length: n }, (_, i) => ({
+        id: n - i,
+        numero: n - i,
+        cliente: "Ana",
+        telefono: null,
+        estado: "entregado" as const,
+        total: 1000,
+        saldo: 0,
+        createdAt: new Date(),
+      })),
+    );
+  const filtro = () => vi.mocked(listarPedidos).mock.calls[0][2] as { limite?: number };
+  const verMas = () => {
+    const href: string | undefined = recibio("lista").verMasHref;
+    if (href === undefined) return undefined;
+    const url = new URL(href, "http://test");
+    return { ruta: url.pathname, ...Object.fromEntries(url.searchParams) };
+  };
+
+  it.each<Record<string, string>>([
+    { estado: "entregado" },
+    { estado: "entregado", q: "ana" },
+  ])("%j pide 11 a la query (10 + uno para saber si hay más)", async (params) => {
+    await abrir(params);
+    expect(listarPedidos).toHaveBeenCalledOnce();
+    expect(filtro()).toEqual({ estado: "entregado", texto: params.q, limite: 11 });
+  });
+
+  it.each<Record<string, string>>([
+    {},
+    { estado: "recibido" },
+    { estado: "listo" },
+    { estado: "cancelado" },
+    { q: "ana" },
+    { estado: "recibido", q: "ana" },
+    { estado: "listo", q: "ana" },
+    { estado: "cancelado", q: "ana" },
+    { estado: "cancelado", ver: "20" },
+    { q: "ana", ver: "20" },
+  ])("%j muestra todos: sin límite ni Ver más", async (params) => {
+    hay(35);
+    await abrir(params);
+    expect(filtro().limite).toBeUndefined();
+    expect(recibio("lista").pedidos).toHaveLength(35);
+    expect(verMas()).toBeUndefined();
+  });
+
+  it.each([
+    ["20", 21],
+    ["30", 31],
+  ])("ver=%s pide %i", async (ver, limite) => {
+    await abrir({ estado: "entregado", ver });
+    expect(filtro().limite).toBe(limite);
+  });
+
+  it.each<[string | string[]]>([["abc"], [""], ["-5"], ["0"], ["NaN"], [["20", "30"]]])(
+    "ver=%j se trata como 10",
+    async (ver) => {
+      await abrir({ estado: "entregado", ver });
+      expect(filtro().limite).toBe(11);
+    },
+  );
+
+  it.each(["999999999", "99999999999999999999", "1e400", "Infinity"])(
+    "ver=%s se acota a un LIMIT que Postgres acepta",
+    async (ver) => {
+      await abrir({ estado: "entregado", ver });
+      const { limite } = filtro();
+      expect(Number.isSafeInteger(limite)).toBe(true);
+      expect(limite).toBeGreaterThanOrEqual(11);
+      expect(limite).toBeLessThanOrEqual(2147483647);
+    },
+  );
+
+  it.each([0, 7, 10])("con %i entregados no hay Ver más", async (n) => {
+    hay(n);
+    await abrir({ estado: "entregado" });
+    expect(filtro().limite).toBe(11);
+    expect(recibio("lista").pedidos).toHaveLength(n);
+    expect(verMas()).toBeUndefined();
+  });
+
+  it("con 11 muestra los primeros 10 y Ver más a ver=20", async () => {
+    hay(11);
+    await abrir({ estado: "entregado" });
+    expect(recibio("lista").pedidos.map((p: { numero: number }) => p.numero)).toEqual([
+      11, 10, 9, 8, 7, 6, 5, 4, 3, 2,
+    ]);
+    expect(verMas()).toEqual({ ruta: "/pedidos", estado: "entregado", ver: "20" });
+  });
+
+  it("con ver=20 y más pedidos muestra 20 y Ver más a ver=30", async () => {
+    hay(21);
+    await abrir({ estado: "entregado", ver: "20" });
+    expect(recibio("lista").pedidos).toHaveLength(20);
+    expect(verMas()).toEqual({ ruta: "/pedidos", estado: "entregado", ver: "30" });
+  });
+
+  it("con ver=20 y exactamente 20 no hay Ver más", async () => {
+    hay(20);
+    await abrir({ estado: "entregado", ver: "20" });
+    expect(filtro().limite).toBe(21);
+    expect(recibio("lista").pedidos).toHaveLength(20);
+    expect(verMas()).toBeUndefined();
+  });
+
+  it("Ver más conserva estado y q", async () => {
+    hay(11);
+    await abrir({ estado: "entregado", q: "ana paz & cía" });
+    expect(verMas()).toEqual({ ruta: "/pedidos", estado: "entregado", q: "ana paz & cía", ver: "20" });
+  });
+
+  // Regresión: sin `ver` en lo que reciben, cambiar de filtro o de búsqueda vuelve a 10.
+  it("ni las pestañas ni el buscador reciben ver, y los conteos siguen siendo del total", async () => {
+    await abrir({ estado: "entregado", q: "ana", ver: "30" });
+    expect(recibio("buscador")).toEqual({ estado: "entregado", valorInicial: "ana" });
+    expect(recibio("pestanas")).toEqual({
+      estadoActual: "entregado",
+      texto: "ana",
+      conteos: { recibido: 4, listo: 3, entregado: 5, cancelado: 2 },
+    });
+    expect(contarPedidosPorEstado).toHaveBeenCalledWith(getDb(), 1);
+  });
+});
+
+describe("consultas en paralelo", () => {
+  function diferido<T>() {
+    let resolver!: (v: T) => void;
+    const promesa = new Promise<T>((r) => {
+      resolver = r;
+    });
+    return { promesa, resolver };
+  }
+  const saldoPedido = () => expect(saldoDePedido).toHaveBeenCalledWith(getDb(), 1, 5);
+
+  it.each<[string, (p: ReturnType<typeof props>) => Promise<unknown>, () => void]>([
+    ["detalle: saldo", DetallePage, saldoPedido],
+    ["detalle: pagos vigentes", DetallePage, () => expect(obtenerTienePagosVigentes).toHaveBeenCalledWith(1, 5)],
+    ["guardado: saldo", GuardadoPage, saldoPedido],
+    ["cobrar: saldo", CobrarPage, saldoPedido],
+    ["pagos: lista de pagos", PagosPage, () => expect(obtenerPagosDePedido).toHaveBeenCalledWith(1, 5)],
+  ])("%s se pide antes de que responda el pedido", async (_caso, Page, sePidio) => {
+    const pedido = diferido<PedidoDetalle | null>();
+    vi.mocked(obtenerPedidoDetalle).mockReturnValue(pedido.promesa);
+    const pagina = Page(props("5"));
+    try {
+      await vi.waitFor(() => {
+        expect(obtenerPedidoDetalle).toHaveBeenCalledWith(1, 5);
+        sePidio();
+      }, { timeout: 200 });
+    } finally {
+      pedido.resolver(detalle());
+      await pagina;
+    }
+  });
+
+  describe.each<[string, (p: ReturnType<typeof props>) => Promise<unknown>]>([
+    ["detalle", DetallePage],
+    ["guardado", GuardadoPage],
+    ["cobrar", CobrarPage],
+  ])("%s", (_nombre, Page) => {
+    it("id inexistente o ajeno: 404 aunque saldoDePedido falle antes con NO_ENCONTRADO", async () => {
+      const pedido = diferido<PedidoDetalle | null>();
+      vi.mocked(obtenerPedidoDetalle).mockReturnValue(pedido.promesa);
+      vi.mocked(saldoDePedido).mockRejectedValue(new ErrorDominio("NO_ENCONTRADO"));
+      const resultado = Page(props("5")).then(
+        () => "sin error",
+        (e: Error) => e.message,
+      );
+      await new Promise((r) => setTimeout(r, 30));
+      pedido.resolver(null);
+      expect(await resultado).toBe("NOT_FOUND");
+      saldoPedido();
+    });
+
+    it("un error del saldo que no es NO_ENCONTRADO se propaga", async () => {
+      vi.mocked(saldoDePedido).mockRejectedValue(new Error("se cayó la base"));
+      await expect(Page(props("5"))).rejects.toThrow("se cayó la base");
+    });
+
+    it("otro error de dominio del saldo tampoco es un 404", async () => {
+      vi.mocked(saldoDePedido).mockRejectedValue(new ErrorDominio("DATOS_INVALIDOS"));
+      await expect(Page(props("5"))).rejects.toThrow("Los datos ingresados no son válidos.");
+    });
+
+    it("un error al leer el pedido se propaga", async () => {
+      vi.mocked(obtenerPedidoDetalle).mockRejectedValue(new Error("se cayó la base"));
+      await expect(Page(props("5"))).rejects.toThrow("se cayó la base");
+    });
+  });
+
+  it("detalle: un error al leer los pagos vigentes se propaga", async () => {
+    vi.mocked(obtenerTienePagosVigentes).mockRejectedValue(new Error("se cayó la base"));
+    await expect(DetallePage(props("5"))).rejects.toThrow("se cayó la base");
+  });
+
+  it("pagos: id inexistente o ajeno da 404, habiendo pedido los pagos a la vez", async () => {
+    vi.mocked(obtenerPedidoDetalle).mockResolvedValue(null);
+    await expect(PagosPage(props("5"))).rejects.toThrow("NOT_FOUND");
+    expect(obtenerPagosDePedido).toHaveBeenCalledWith(1, 5);
+  });
+
+  it("pagos: un error al leer los pagos se propaga", async () => {
+    vi.mocked(obtenerPagosDePedido).mockRejectedValue(new Error("se cayó la base"));
+    await expect(PagosPage(props("5"))).rejects.toThrow("se cayó la base");
+  });
+});
+
 describe("caja", () => {
   const caja = {
     porMedio: { efectivo: 1000, transferencia: 2000, mercado_pago: 3000, tarjeta: 0 },

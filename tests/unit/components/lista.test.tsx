@@ -12,7 +12,9 @@ const { router } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("next/link", () => ({
-  default: (props: ComponentProps<"a">) => <a {...props} />,
+  default: ({ scroll, ...props }: ComponentProps<"a"> & { scroll?: boolean }) => (
+    <a data-scroll={String(scroll)} {...props} />
+  ),
 }));
 
 const pedido = (p: Partial<PedidoResumen> = {}): PedidoResumen => ({
@@ -77,6 +79,22 @@ describe("ListaPedidos", () => {
     render(<ListaPedidos pedidos={[pedido({ estado: "cancelado" })]} hayFiltro={false} />);
     expect(screen.queryByText("Pago")).toBeNull();
     expect(screen.getByRole("link").textContent).not.toContain("Falta");
+  });
+});
+
+describe("ListaPedidos: Ver más", () => {
+  const href = "/pedidos?estado=entregado&q=ana&ver=20";
+
+  it("con verMasHref muestra el link, sin saltar al principio de la página", () => {
+    render(<ListaPedidos pedidos={[pedido({ estado: "entregado" })]} hayFiltro verMasHref={href} />);
+    const link = screen.getByRole("link", { name: "Ver más" });
+    expect(link.getAttribute("href")).toBe(href);
+    expect(link.getAttribute("data-scroll")).toBe("false");
+  });
+
+  it("sin verMasHref no hay link", () => {
+    render(<ListaPedidos pedidos={[pedido({ estado: "entregado" })]} hayFiltro />);
+    expect(screen.queryByRole("link", { name: "Ver más" })).toBeNull();
   });
 });
 

@@ -303,6 +303,16 @@ describe("listarPedidos", () => {
     expect(await params({ texto })).toEqual([4, ...esperados]);
   });
 
+  it.each([
+    [{ estado: "entregado" as const, limite: 11 }, [11]],
+    [{ estado: "entregado" as const, texto: "ana", limite: 21 }, [21]],
+    [{ estado: "entregado" as const }, undefined],
+  ])("%j → limit %j en la query", async (filtro, esperado) => {
+    const f = fakeDb([[]]);
+    await listarPedidos(f.db, 4, filtro);
+    expect(f.llamadas[0].metodos.limit).toEqual(esperado);
+  });
+
   it("calcula el saldo como total menos pagado", async () => {
     const createdAt = new Date();
     const base = { cliente: "Ana", telefono: null, estado: "listo", total: 5000, createdAt };
