@@ -48,19 +48,19 @@ export function BotonAnularPago({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={handleConfirmar}
-              disabled={isPending}
-              className="flex min-h-[44px] items-center justify-center rounded-full bg-deuda px-3 py-2 text-sm font-bold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-deuda/90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deuda disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
-            >
-              {isPending ? "Anulando..." : "Confirmar"}
-            </button>
-            <button
-              type="button"
               onClick={() => setConfirmando(false)}
               disabled={isPending}
               className="flex min-h-[44px] items-center justify-center rounded-full border border-tinta/15 bg-superficie px-3 py-2 text-sm font-semibold text-tinta transition-[transform,background-color] duration-150 ease-out hover:bg-fondo active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accion disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
             >
               Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmar}
+              disabled={isPending}
+              className="flex min-h-[44px] items-center justify-center rounded-full bg-deuda px-3 py-2 text-sm font-bold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-deuda/90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deuda disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
+            >
+              {isPending ? "Anulando..." : "Confirmar"}
             </button>
           </div>
         </div>

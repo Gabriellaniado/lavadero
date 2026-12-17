@@ -35,6 +35,14 @@ export function BotonSalir() {
               <button
                 type="button"
                 disabled={isPending}
+                onClick={() => setConfirmando(false)}
+                className="flex min-h-12 items-center justify-center rounded-full border border-tinta/15 bg-superficie px-4 py-2.5 text-base font-semibold text-tinta transition-colors duration-150 ease-out hover:bg-fondo active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
                 onClick={() => {
                   startTransition(async () => {
                     await cerrarSesion();
@@ -43,14 +51,6 @@ export function BotonSalir() {
                 className="flex min-h-12 items-center justify-center rounded-full bg-accion px-4 py-2.5 text-base font-bold text-white transition-colors duration-150 ease-out hover:bg-numero active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Sí, salir
-              </button>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => setConfirmando(false)}
-                className="flex min-h-12 items-center justify-center rounded-full border border-tinta/15 bg-superficie px-4 py-2.5 text-base font-semibold text-tinta transition-colors duration-150 ease-out hover:bg-fondo active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                No
               </button>
             </div>
           </div>

@@ -162,18 +162,18 @@ export function ControlesEstado({
                       <button
                         type="button"
                         disabled={isPending}
-                        onClick={() => ejecutar(entregarAction)}
-                        className="flex min-h-[48px] items-center justify-center rounded-full bg-accion px-4 py-2.5 text-base font-bold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-numero active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accion disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
-                      >
-                        {isPending ? "Entregando..." : "Sí, entregar"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isPending}
                         onClick={() => setConfirmandoEntregar(false)}
                         className="flex min-h-[48px] items-center justify-center rounded-full border border-tinta/15 bg-superficie px-4 py-2.5 text-base font-semibold text-tinta transition-[transform,background-color] duration-150 ease-out hover:bg-fondo active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accion disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
                       >
                         No
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => ejecutar(entregarAction)}
+                        className="flex min-h-[48px] items-center justify-center rounded-full bg-accion px-4 py-2.5 text-base font-bold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-numero active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accion disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
+                      >
+                        {isPending ? "Entregando..." : "Sí, entregar"}
                       </button>
                     </div>
                   </div>
@@ -235,18 +235,18 @@ export function ControlesEstado({
               <button
                 type="button"
                 disabled={isPending}
-                onClick={() => ejecutar(cancelarAction)}
-                className="flex min-h-[48px] items-center justify-center rounded-full bg-deuda px-4 py-2.5 text-base font-bold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-deuda/90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deuda disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
-              >
-                {isPending ? "Cancelando..." : "Sí, cancelar"}
-              </button>
-              <button
-                type="button"
-                disabled={isPending}
                 onClick={() => setConfirmandoCancelar(false)}
                 className="flex min-h-[48px] items-center justify-center rounded-full border border-tinta/15 bg-superficie px-4 py-2.5 text-base font-semibold text-tinta transition-[transform,background-color] duration-150 ease-out hover:bg-fondo active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accion disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
               >
                 No, volver
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => ejecutar(cancelarAction)}
+                className="flex min-h-[48px] items-center justify-center rounded-full bg-deuda px-4 py-2.5 text-base font-bold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-deuda/90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deuda disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
+              >
+                {isPending ? "Cancelando..." : "Sí, cancelar"}
               </button>
             </div>
           </div>
