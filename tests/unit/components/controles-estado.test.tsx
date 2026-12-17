@@ -85,6 +85,13 @@ describe("qué botón aparece (tabla de H10)", () => {
     expect(screen.getByRole("link", { name: "Cobrar $5.000" }).getAttribute("href")).toBe("/pedidos/7/cobrar");
   });
 
+  it("H24: tocar el aviso deja abrir WhatsApp y vuelve a /pedidos", () => {
+    montar({ estado: "listo", avisoHref: WA });
+    const link = screen.getByRole("link", { name: "Avisarle que está lista" });
+    expect(fireEvent.click(link)).toBe(true);
+    expect(router.push).toHaveBeenCalledExactlyOnceWith("/pedidos");
+  });
+
   it("el aviso abre WhatsApp en pestaña nueva y lleva un SVG inline aria-hidden", () => {
     montar({ estado: "listo", avisoHref: WA });
     const link = screen.getByRole("link", { name: "Avisarle que está lista" });

@@ -28,6 +28,7 @@ import { saldoDePedido } from "@/lib/saldo";
 import { requireLavaderoId } from "@/lib/session";
 
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {} }),
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
   },
