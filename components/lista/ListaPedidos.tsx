@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Estado } from "@/db/schema";
 import { ETIQUETA_ESTADO } from "@/lib/etiquetas";
+import { haceCuanto } from "@/lib/fechas";
 import type { PedidoResumen } from "@/lib/pedidos/buscar";
 
 const ESTILO_ESTADO: Record<
@@ -62,6 +63,8 @@ export function ListaPedidos({ pedidos, hayFiltro, verMasHref }: Props) {
     );
   }
 
+  const ahora = new Date();
+
   return (
     <div className="space-y-3">
       <ul className="space-y-3">
@@ -91,6 +94,9 @@ export function ListaPedidos({ pedidos, hayFiltro, verMasHref }: Props) {
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${estilo.badge}`}
                     >
                       {ETIQUETA_ESTADO[pedido.estado]}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {haceCuanto(pedido.createdAt, ahora)}
                     </span>
                   </div>
                   <p className="mt-1 truncate text-base font-semibold text-slate-900">

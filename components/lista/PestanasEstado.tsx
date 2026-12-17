@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import type { Estado } from "@/db/schema";
 import { ETIQUETA_ESTADO } from "@/lib/etiquetas";
 
@@ -81,46 +84,66 @@ function hrefDePestana(estado?: Estado, texto?: string): string {
 }
 
 export function PestanasEstado({ estadoActual, texto, conteos }: Props) {
-  return (
-    <nav
-      aria-label="Filtrar por estado"
-      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
-    >
-      {PESTANAS.map((pestana) => {
-        const activo = pestana.estado === estadoActual;
-        const estilo = pestana.estado
-          ? ESTILO_ESTADO[pestana.estado]
-          : ESTILO_PENDIENTES;
-        const cantidad = pestana.estado
-          ? conteos[pestana.estado]
-          : conteos.recibido + conteos.listo;
+  const navRef = useRef<HTMLElement>(null);
+  const buscandoEnTodos = Boolean(texto?.trim()) && !estadoActual;
 
-        return (
-          <Link
-            key={pestana.etiqueta}
-            href={hrefDePestana(pestana.estado, texto)}
-            aria-current={activo ? "page" : undefined}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors duration-150 ease-out active:scale-[0.97] ${
-              activo ? estilo.activo : estilo.inactivo
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`h-2 w-2 shrink-0 rounded-full ${
-                activo ? "bg-white" : estilo.punto
-              }`}
-            />
-            <span>{pestana.etiqueta}</span>
-            <span
-              className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums ${
-                activo ? estilo.conteoActivo : estilo.conteoInactivo
+  useEffect(() => {
+    const activa = navRef.current?.querySelector<HTMLElement>(
+      '[aria-current="page"]',
+    );
+    activa?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [estadoActual, buscandoEnTodos]);
+
+  return (
+    <div className="space-y-1.5">
+      <nav
+        ref={navRef}
+        aria-label="Filtrar por estado"
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+      >
+        {PESTANAS.map((pestana) => {
+          const activo = buscandoEnTodos
+            ? false
+            : pestana.estado === estadoActual;
+          const estilo = pestana.estado
+            ? ESTILO_ESTADO[pestana.estado]
+            : ESTILO_PENDIENTES;
+          const cantidad = pestana.estado
+            ? conteos[pestana.estado]
+            : conteos.recibido + conteos.listo;
+
+          return (
+            <Link
+              key={pestana.etiqueta}
+              href={hrefDePestana(pestana.estado, texto)}
+              aria-current={activo ? "page" : undefined}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors duration-150 ease-out active:scale-[0.97] ${
+                activo ? estilo.activo : estilo.inactivo
               }`}
             >
-              {cantidad}
-            </span>
-          </Link>
-        );
-      })}
-    </nav>
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  activo ? "bg-white" : estilo.punto
+                }`}
+              />
+              <span>{pestana.etiqueta}</span>
+              <span
+                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums ${
+                  activo ? estilo.conteoActivo : estilo.conteoInactivo
+                }`}
+              >
+                {cantidad}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+      {buscandoEnTodos ? (
+        <p className="text-sm text-slate-600">
+          Resultados en todos los pedidos
+        </p>
+      ) : null}
+    </div>
   );
 }

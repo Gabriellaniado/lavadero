@@ -18,6 +18,7 @@ type Props = {
   saldo: number;
   tienePagosVigentes: boolean;
   avisoHref: string | null;
+  cliente: string;
 };
 
 export function ControlesEstado({
@@ -26,14 +27,17 @@ export function ControlesEstado({
   saldo,
   tienePagosVigentes,
   avisoHref,
+  cliente,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [confirmandoEntregar, setConfirmandoEntregar] = useState(false);
   const [confirmandoCancelar, setConfirmandoCancelar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const conservarErrorEnRefreshRef = useRef(false);
 
   useEffect(() => {
+    setConfirmandoEntregar(false);
     setConfirmandoCancelar(false);
     if (conservarErrorEnRefreshRef.current) {
       conservarErrorEnRefreshRef.current = false;
@@ -43,8 +47,9 @@ export function ControlesEstado({
   }, [estado, saldo, tienePagosVigentes]);
 
   const tieneSaldo = saldo > 0;
-  const puedeCancelar =
-    (estado === "recibido" || estado === "listo") && !tienePagosVigentes;
+  const estadoCancelable = estado === "recibido" || estado === "listo";
+  const puedeCancelar = estadoCancelable && !tienePagosVigentes;
+  const bloqueadoCancelarPorPagos = estadoCancelable && tienePagosVigentes;
   const cobrarHref = `/pedidos/${pedidoId}/cobrar`;
   const pagosHref = `/pedidos/${pedidoId}/pagos`;
   const botonAviso = avisoHref ? (
@@ -74,14 +79,17 @@ export function ControlesEstado({
         const resultado = await accion(pedidoId);
         if (!resultado.ok) {
           setError(resultado.mensaje);
+          setConfirmandoEntregar(false);
           setConfirmandoCancelar(false);
           conservarErrorEnRefreshRef.current = true;
           router.refresh();
           return;
         }
+        setConfirmandoEntregar(false);
         setConfirmandoCancelar(false);
       } catch {
         setError(ERROR_RED);
+        setConfirmandoEntregar(false);
         setConfirmandoCancelar(false);
         conservarErrorEnRefreshRef.current = true;
         router.refresh();
@@ -141,14 +149,48 @@ export function ControlesEstado({
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => ejecutar(entregarAction)}
-                  className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white shadow-sm transition-[transform,background-color] duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
-                >
-                  {isPending ? "Entregando..." : "Entregar"}
-                </button>
+                {confirmandoEntregar ? (
+                  <div
+                    role="region"
+                    aria-label="Confirmar entrega"
+                    className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50 p-4"
+                  >
+                    <p className="text-base font-medium text-sky-950">
+                      ¿Le entregaste la ropa a {cliente}?
+                    </p>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => ejecutar(entregarAction)}
+                        className="flex min-h-[48px] items-center justify-center rounded-xl bg-sky-700 px-4 py-2.5 text-base font-semibold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
+                      >
+                        {isPending ? "Entregando..." : "Sí, entregar"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => setConfirmandoEntregar(false)}
+                        className="flex min-h-[48px] items-center justify-center rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-base font-semibold text-neutral-800 transition-[transform,background-color] duration-150 ease-out hover:bg-neutral-50 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
+                      >
+                        No
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => {
+                      setError(null);
+                      setConfirmandoCancelar(false);
+                      setConfirmandoEntregar(true);
+                    }}
+                    className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white shadow-sm transition-[transform,background-color] duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100"
+                  >
+                    Entregar
+                  </button>
+                )}
                 {botonAviso ?? (
                   <p className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-center text-sm text-neutral-600">
                     No se le puede avisar: el cliente no dejó teléfono
@@ -222,12 +264,17 @@ export function ControlesEstado({
                 type="button"
                 onClick={() => {
                   setError(null);
+                  setConfirmandoEntregar(false);
                   setConfirmandoCancelar(true);
                 }}
                 className="inline-flex min-h-[44px] items-center rounded-xl px-2 text-base font-medium text-red-700 underline decoration-red-700/40 underline-offset-4 transition-colors duration-150 hover:text-red-900 hover:decoration-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               >
                 Cancelar pedido
               </button>
+            ) : bloqueadoCancelarPorPagos ? (
+              <p className="text-sm text-neutral-600">
+                Para cancelar, anulá antes los pagos.
+              </p>
             ) : null}
           </div>
         )}

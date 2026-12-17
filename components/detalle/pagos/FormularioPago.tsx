@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState, useTransition } from "react";
 import { SelectorMedio } from "@/components/SelectorMedio";
 import type { Medio } from "@/db/schema";
+import { parsearMonto } from "@/lib/monto";
 import { ERROR_RED, formatearPesos } from "../formato";
 import { registrarPagoAction } from "./actions";
 
@@ -19,7 +20,7 @@ export function FormularioPago({
   const router = useRouter();
   const [modo, setModo] = useState<ModoPago>("todo");
   const [montoTexto, setMontoTexto] = useState("");
-  const [medio, setMedio] = useState<Medio>("efectivo");
+  const [medio, setMedio] = useState<Medio | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const montoInputRef = useRef<HTMLInputElement>(null);
@@ -34,16 +35,23 @@ export function FormularioPago({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (enviandoRef.current) return;
+    if (medio === null) {
+      setError("Elegí cómo te pagó.");
+      return;
+    }
+
+    const medioElegido = medio;
     enviandoRef.current = true;
     setError(null);
 
     const montoAEnviar = modo === "todo" ? String(saldo) : montoTexto;
+    const montoCobrado = modo === "todo" ? saldo : parsearMonto(montoTexto);
 
     startTransition(async () => {
       try {
         const resultado = await registrarPagoAction(pedidoId, {
           monto: montoAEnviar,
-          medio,
+          medio: medioElegido,
         });
         if (!resultado.ok) {
           enviandoRef.current = false;
@@ -51,7 +59,11 @@ export function FormularioPago({
           router.refresh();
           return;
         }
-        router.replace(`/pedidos/${pedidoId}`);
+        const destino =
+          montoCobrado !== null
+            ? `/pedidos/${pedidoId}?cobrado=${montoCobrado}&medio=${medioElegido}`
+            : `/pedidos/${pedidoId}`;
+        router.replace(destino);
       } catch {
         enviandoRef.current = false;
         setError(ERROR_RED);
@@ -165,7 +177,13 @@ export function FormularioPago({
         ) : null}
       </fieldset>
 
-      <SelectorMedio value={medio} onChange={setMedio} />
+      <SelectorMedio
+        value={medio}
+        onChange={(nuevoMedio) => {
+          setMedio(nuevoMedio);
+          setError(null);
+        }}
+      />
 
       {error ? (
         <p

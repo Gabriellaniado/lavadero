@@ -3,7 +3,14 @@
 import { useActionState, useState } from "react";
 import { SelectorMedio } from "@/components/SelectorMedio";
 import type { Medio } from "@/db/schema";
+import { parsearMonto } from "@/lib/monto";
 import { crearPedidoAction, type EstadoCrearPedido } from "./actions";
+
+const CLASE_INPUT =
+  "min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none";
+
+const CLASE_INPUT_ERROR =
+  "min-h-[52px] w-full rounded-xl border border-red-400 bg-white px-4 py-3 text-lg text-neutral-900 placeholder:text-neutral-400 focus:border-red-600 focus:ring-2 focus:ring-red-600/20 focus:outline-none";
 
 export function FormularioNuevoPedido() {
   const [state, formAction, isPending] = useActionState<
@@ -18,9 +25,30 @@ export function FormularioNuevoPedido() {
   const [medio, setMedio] = useState<Medio | null>(null);
 
   const mostrarMedios = senia.trim().length > 0;
+  const totalNumerico = parsearMonto(total);
+  const seniaNumerica = parsearMonto(senia);
+  const seniaSuperaTotal =
+    totalNumerico !== null &&
+    seniaNumerica !== null &&
+    seniaNumerica > totalNumerico;
+
+  const errorCampo = state && !state.ok ? state.campo : undefined;
+  const mensajeError = state && !state.ok ? state.mensaje : null;
+  const errorGeneral =
+    mensajeError && (!errorCampo || (errorCampo === "medio" && !mostrarMedios))
+      ? mensajeError
+      : null;
+
+  const seniaDescribedBy =
+    [
+      seniaSuperaTotal ? "aviso-senia-mayor" : null,
+      errorCampo === "senia" ? "error-senia" : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} noValidate className="space-y-5">
       <div className="space-y-1.5">
         <label
           htmlFor="nombre"
@@ -33,12 +61,23 @@ export function FormularioNuevoPedido() {
           name="nombre"
           type="text"
           required
-          autoComplete="name"
+          autoComplete="off"
+          aria-invalid={errorCampo === "nombre" ? "true" : undefined}
+          aria-describedby={errorCampo === "nombre" ? "error-nombre" : undefined}
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Nombre del cliente"
-          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+          className={errorCampo === "nombre" ? CLASE_INPUT_ERROR : CLASE_INPUT}
         />
+        {errorCampo === "nombre" && mensajeError ? (
+          <p
+            id="error-nombre"
+            role="alert"
+            className="text-sm font-medium text-red-700"
+          >
+            {mensajeError}
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-1.5">
@@ -54,12 +93,27 @@ export function FormularioNuevoPedido() {
           name="telefono"
           type="tel"
           inputMode="tel"
-          autoComplete="tel"
+          autoComplete="off"
+          aria-invalid={errorCampo === "telefono" ? "true" : undefined}
+          aria-describedby={
+            errorCampo === "telefono" ? "error-telefono" : undefined
+          }
           value={telefono}
           onChange={(e) => setTelefono(e.target.value)}
           placeholder="Ej: 11 2345-6789"
-          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+          className={
+            errorCampo === "telefono" ? CLASE_INPUT_ERROR : CLASE_INPUT
+          }
         />
+        {errorCampo === "telefono" && mensajeError ? (
+          <p
+            id="error-telefono"
+            role="alert"
+            className="text-sm font-medium text-red-700"
+          >
+            {mensajeError}
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-1.5">
@@ -75,11 +129,24 @@ export function FormularioNuevoPedido() {
           type="text"
           inputMode="numeric"
           required
+          aria-invalid={errorCampo === "total" ? "true" : undefined}
+          aria-describedby={errorCampo === "total" ? "error-total" : undefined}
           value={total}
           onChange={(e) => setTotal(e.target.value)}
           placeholder="Ej: 5.000"
-          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg tabular-nums text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+          className={`${
+            errorCampo === "total" ? CLASE_INPUT_ERROR : CLASE_INPUT
+          } tabular-nums`}
         />
+        {errorCampo === "total" && mensajeError ? (
+          <p
+            id="error-total"
+            role="alert"
+            className="text-sm font-medium text-red-700"
+          >
+            {mensajeError}
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-1.5">
@@ -96,6 +163,10 @@ export function FormularioNuevoPedido() {
           type="text"
           inputMode="numeric"
           autoComplete="off"
+          aria-invalid={
+            errorCampo === "senia" || seniaSuperaTotal ? "true" : undefined
+          }
+          aria-describedby={seniaDescribedBy}
           value={senia}
           onChange={(e) => {
             const valor = e.target.value;
@@ -105,8 +176,30 @@ export function FormularioNuevoPedido() {
             }
           }}
           placeholder="Ej: 2.000"
-          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg tabular-nums text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+          className={`${
+            errorCampo === "senia" || seniaSuperaTotal
+              ? CLASE_INPUT_ERROR
+              : CLASE_INPUT
+          } tabular-nums`}
         />
+        {seniaSuperaTotal ? (
+          <p
+            id="aviso-senia-mayor"
+            aria-live="polite"
+            className="text-sm font-medium text-red-700"
+          >
+            La seña no puede ser mayor que el total.
+          </p>
+        ) : null}
+        {errorCampo === "senia" && mensajeError ? (
+          <p
+            id="error-senia"
+            role="alert"
+            className="text-sm font-medium text-red-700"
+          >
+            {mensajeError}
+          </p>
+        ) : null}
       </div>
 
       {mostrarMedios ? (
@@ -114,15 +207,16 @@ export function FormularioNuevoPedido() {
           value={medio}
           onChange={setMedio}
           legend="¿Cómo pagó la seña?"
+          error={errorCampo === "medio" ? mensajeError : null}
         />
       ) : null}
 
-      {state && !state.ok ? (
+      {errorGeneral ? (
         <p
           role="alert"
           className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-base text-red-700"
         >
-          {state.mensaje}
+          {errorGeneral}
         </p>
       ) : null}
 

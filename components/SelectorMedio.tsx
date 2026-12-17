@@ -21,13 +21,17 @@ export function SelectorMedio({
   value,
   onChange,
   legend = "¿Cómo pagó?",
+  error,
 }: {
   value: Medio | null;
   onChange: (medio: Medio) => void;
   legend?: string;
+  error?: string | null;
 }) {
+  const errorId = error ? "error-medio" : undefined;
+
   return (
-    <fieldset className="space-y-3">
+    <fieldset className="space-y-3" aria-describedby={errorId}>
       <legend className="text-base font-semibold text-neutral-900">
         {legend}
       </legend>
@@ -67,6 +71,16 @@ export function SelectorMedio({
           );
         })}
       </div>
+
+      {error ? (
+        <p
+          id={errorId}
+          role="alert"
+          className="text-sm font-medium text-red-700"
+        >
+          {error}
+        </p>
+      ) : null}
     </fieldset>
   );
 }

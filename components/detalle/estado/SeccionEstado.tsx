@@ -39,6 +39,7 @@ export async function SeccionEstado({ pedidoId }: { pedidoId: number }) {
       saldo={saldo}
       tienePagosVigentes={tienePagosVigentes}
       avisoHref={avisoHref}
+      cliente={pedido.clienteNombre}
     />
   );
 }

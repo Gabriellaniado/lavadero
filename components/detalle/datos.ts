@@ -21,6 +21,7 @@ export type PedidoDetalle = {
   clienteNombre: string;
   clienteTelefono: string | null;
   lavaderoNombre: string;
+  createdAt: Date;
 };
 
 export type PagoItem = {
@@ -53,6 +54,7 @@ export async function obtenerPedidoDetalle(
       clienteNombre: clientes.nombre,
       clienteTelefono: clientes.telefono,
       lavaderoNombre: lavaderos.nombre,
+      createdAt: pedidos.createdAt,
     })
     .from(pedidos)
     .innerJoin(

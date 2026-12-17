@@ -8,18 +8,40 @@ import {
   parsearPedidoId,
 } from "@/components/detalle/datos";
 import { ControlesEstado } from "@/components/detalle/estado/ControlesEstado";
-import { formatearPesos } from "@/components/detalle/formato";
+import { ETIQUETAS_MEDIO, formatearPesos } from "@/components/detalle/formato";
 import { PasosPedido } from "@/components/detalle/PasosPedido";
+import type { Medio } from "@/db/schema";
 import { linkAviso } from "@/lib/aviso";
 import { linkComprobante } from "@/lib/comprobante";
+import { haceCuanto } from "@/lib/fechas";
+import { esMedioValido } from "@/lib/medios";
+import { parsearMonto } from "@/lib/monto";
 import { requireLavaderoId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
+type DetalleSearchParams = {
+  cobrado?: string | string[];
+  medio?: string | string[];
+};
+
+function parsearAvisoCobro(
+  query: DetalleSearchParams,
+): { monto: number; medio: Medio } | null {
+  const cobradoRaw = typeof query.cobrado === "string" ? query.cobrado : "";
+  const medioRaw = typeof query.medio === "string" ? query.medio : "";
+  if (!/^\d+$/.test(cobradoRaw)) return null;
+  const monto = parsearMonto(cobradoRaw);
+  if (monto === null || !esMedioValido(medioRaw)) return null;
+  return { monto, medio: medioRaw };
+}
+
 export default async function DetallePedidoPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<DetalleSearchParams>;
 }) {
   const lavaderoId = await requireLavaderoId();
   const { id } = await params;
@@ -29,15 +51,18 @@ export default async function DetallePedidoPage({
     notFound();
   }
 
-  const [pedido, saldo, tienePagosVigentes] = await Promise.all([
+  const [pedido, saldo, tienePagosVigentes, query] = await Promise.all([
     obtenerPedidoDetalle(lavaderoId, pedidoId),
     obtenerSaldoDePedido(lavaderoId, pedidoId),
     obtenerTienePagosVigentes(lavaderoId, pedidoId),
+    searchParams ?? Promise.resolve<DetalleSearchParams>({}),
   ]);
 
   if (!pedido || saldo === null) {
     notFound();
   }
+
+  const avisoCobro = parsearAvisoCobro(query);
 
   const avisoHref =
     pedido.estado === "listo"
@@ -66,10 +91,25 @@ export default async function DetallePedidoPage({
     <div className="space-y-5">
       <BarraPedido volverHref="/pedidos" numero={pedido.numero} />
 
+      {avisoCobro ? (
+        <p
+          role="status"
+          className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-900"
+        >
+          Cobraste {formatearPesos(avisoCobro.monto)} en{" "}
+          {ETIQUETAS_MEDIO[avisoCobro.medio]}
+        </p>
+      ) : null}
+
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
-          {pedido.clienteNombre}
-        </h1>
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+            {pedido.clienteNombre}
+          </h1>
+          <p className="text-sm text-neutral-500">
+            Entró {haceCuanto(pedido.createdAt, new Date())}
+          </p>
+        </div>
 
         <PasosPedido estado={pedido.estado} />
 
@@ -124,6 +164,7 @@ export default async function DetallePedidoPage({
         saldo={saldo}
         tienePagosVigentes={tienePagosVigentes}
         avisoHref={avisoHref}
+        cliente={pedido.clienteNombre}
       />
 
       {puedeMandarComprobante ? (

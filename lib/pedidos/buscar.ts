@@ -45,6 +45,8 @@ export async function listarPedidos(
     condiciones.push(inArray(pedidos.estado, ["recibido", "listo"]));
   }
 
+  let numeroBuscado: number | null = null;
+
   if (texto) {
     const condicionesTexto: SQL[] = [
       ilike(clientes.nombre, `%${escaparLike(texto)}%`),
@@ -54,12 +56,13 @@ export async function listarPedidos(
     if (matchNumero) {
       const numero = Number(matchNumero[1]);
       if (Number.isSafeInteger(numero) && numero >= 0 && numero <= MAX_INT4) {
+        numeroBuscado = numero;
         condicionesTexto.push(eq(pedidos.numero, numero));
       }
     }
 
     const digitos = texto.replace(/\D/g, "");
-    if (digitos.length > 0 && /^[\d\s\-+().#]+$/.test(texto)) {
+    if (digitos.length >= 4 && /^[\d\s\-+().#]+$/.test(texto)) {
       condicionesTexto.push(like(clientes.telefono, `%${digitos}%`));
     }
 
@@ -112,7 +115,14 @@ export async function listarPedidos(
       clientes.nombre,
       clientes.telefono,
     )
-    .orderBy(desc(pedidos.numero));
+    .orderBy(
+      ...(numeroBuscado !== null
+        ? [
+            sql`case when ${pedidos.numero} = ${numeroBuscado} then 0 else 1 end`,
+            desc(pedidos.numero),
+          ]
+        : [desc(pedidos.numero)]),
+    );
 
   const filas =
     filtro?.limite !== undefined
