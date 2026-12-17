@@ -1,5 +1,19 @@
 export function normalizarTelefono(entrada: string): string | null {
+  const recortada = entrada.trim();
   let digitos = entrada.replace(/\D/g, "");
+
+  if (recortada.startsWith("+") && !digitos.startsWith("54")) {
+    if (
+      !/^\+[\d\s.()-]+$/.test(recortada) ||
+      digitos.length < 8 ||
+      digitos.length > 15 ||
+      digitos.startsWith("0")
+    ) {
+      return null;
+    }
+
+    return digitos;
+  }
 
   if (digitos.startsWith("549")) {
     digitos = digitos.slice(3);
