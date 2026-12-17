@@ -120,22 +120,3 @@ jobs:
 
       - name: E2E tests
         run: npm run e2e
-
-  tests:
-    name: tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs: [unit, integration, e2e]
-    if: ${{ always() }}
-
-    steps:
-      - name: Check results
-        env:
-          UNIT_RESULT: ${{ needs.unit.result }}
-          INTEGRATION_RESULT: ${{ needs.integration.result }}
-          E2E_RESULT: ${{ needs.e2e.result }}
-        run: |
-          if [ "$UNIT_RESULT" != "success" ] || [ "$INTEGRATION_RESULT" != "success" ] || [ "$E2E_RESULT" != "success" ]; then
-            echo "Required jobs did not succeed: unit=$UNIT_RESULT, integration=$INTEGRATION_RESULT, e2e=$E2E_RESULT"
-            exit 1
-          fi
