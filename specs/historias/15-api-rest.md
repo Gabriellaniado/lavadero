@@ -1,9 +1,9 @@
-# H11 API REST (deuda técnica)
+# H15 API REST (deuda técnica)
 
 Como desarrollador quiero exponer la app como API REST, con los códigos HTTP correctos, para poder conectar otros clientes (app nativa, otros sistemas).
 
 - **Estado:** pendiente. Deuda técnica, para después del rediseño (H09 y H10). No empezada.
-- **Depende de:** H09, H10
+- **Depende de:** H09, H10, H11 (se hace sobre la arquitectura nueva)
 
 ## Contexto
 Hoy la app usa server actions de Next: los POST responden 200 y el resultado de negocio viaja en `{ ok, codigo }`. Al front propio le alcanza, por eso no bloquea la demo.
