@@ -79,20 +79,18 @@ describe("crearDbDeTest", () => {
     });
   });
 
-  describe("teléfono único por lavadero sólo si no es null", () => {
+  describe("teléfono de clientes", () => {
     const telefono = "5491122334455";
 
-    it("rechaza el mismo teléfono en el mismo lavadero", async () => {
+    it("acepta el mismo teléfono en el mismo lavadero", async () => {
       const { id } = await crearLavadero(db);
       await db
         .insert(clientes)
         .values({ lavaderoId: id, nombre: "Ana", telefono });
 
-      await expect(
-        db.insert(clientes).values({ lavaderoId: id, nombre: "Beto", telefono }),
-      ).rejects.toThrow();
+      await db.insert(clientes).values({ lavaderoId: id, nombre: "Beto", telefono });
 
-      expect(await db.select().from(clientes)).toHaveLength(1);
+      expect(await db.select().from(clientes)).toHaveLength(2);
     });
 
     it("acepta el mismo teléfono en lavaderos distintos", async () => {

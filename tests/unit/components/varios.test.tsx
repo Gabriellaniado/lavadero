@@ -110,13 +110,13 @@ describe("ShellApp", () => {
 
 describe("PasosPedido", () => {
   it.each([
-    ["recibido", "Llegó"],
-    ["listo", "Lista"],
-    ["entregado", "Se fue"],
+    ["recibido", "Recibido"],
+    ["listo", "Listo"],
+    ["entregado", "Entregado"],
   ] as const)("en %s el paso actual es %s", (estado, actual) => {
     render(<PasosPedido estado={estado} />);
     const pasos = screen.getAllByRole("listitem");
-    expect(pasos.map((p) => p.textContent)).toEqual(["Llegó", "Lista", "Se fue"]);
+    expect(pasos.map((p) => p.textContent)).toEqual(["Recibido", "Listo", "Entregado"]);
     expect(pasos.filter((p) => p.getAttribute("aria-current") === "step").map((p) => p.textContent)).toEqual([actual]);
   });
 

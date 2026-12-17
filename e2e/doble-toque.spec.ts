@@ -65,7 +65,6 @@ test("dos toques en Guardar pago registran un solo pago, también al reintentar 
 
 test("dos toques en Guardar pedido crean un solo pedido, también al reintentar tras un error", async ({ page }) => {
   await ir(page, "/pedidos/nuevo");
-  // Sin teléfono: la búsqueda de cliente también es una server action y ensuciaría la cuenta de POST.
   await page.getByLabel("Nombre", { exact: true }).fill("Ana Pérez");
   await page.getByLabel("Total").fill("abc");
   const primera = page.waitForResponse(

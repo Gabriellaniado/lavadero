@@ -28,10 +28,9 @@ const pedido = (p: Partial<PedidoResumen> = {}): PedidoResumen => ({
 });
 
 describe("ListaPedidos", () => {
-  it("sin pedidos ni filtro invita a cargar el primero", () => {
-    const { container } = render(<ListaPedidos pedidos={[]} hayFiltro={false} />);
-    screen.getByText("Todavía no hay pedidos.");
-    expect(container.textContent).toContain("Tocá Nuevo abajo para cargar el primero.");
+  it("sin pendientes y sin búsqueda lo dice", () => {
+    render(<ListaPedidos pedidos={[]} hayFiltro={false} />);
+    screen.getByText("No hay pedidos pendientes.");
   });
 
   it("sin resultados con filtro no invita a cargar", () => {
@@ -55,9 +54,9 @@ describe("ListaPedidos", () => {
   });
 
   it.each([
-    ["recibido", "Llegó"],
-    ["listo", "Lista"],
-    ["entregado", "Se fue"],
+    ["recibido", "Recibido"],
+    ["listo", "Listo"],
+    ["entregado", "Entregado"],
     ["cancelado", "Cancelado"],
   ] as const)("el estado %s se muestra como %s", (estado, etiqueta) => {
     render(<ListaPedidos pedidos={[pedido({ estado })]} hayFiltro={false} />);
@@ -82,33 +81,54 @@ describe("ListaPedidos", () => {
 });
 
 describe("PestanasEstado", () => {
-  const hrefs = () =>
-    screen.getAllByRole("link").map((l) => `${l.textContent}=${l.getAttribute("href")}`);
+  const conteos = { recibido: 4, listo: 3, entregado: 5, cancelado: 2 };
+  const filtros = [
+    ["Pendientes", 7, "/pedidos"],
+    ["Recibido", 4, "/pedidos?estado=recibido"],
+    ["Listo", 3, "/pedidos?estado=listo"],
+    ["Entregado", 5, "/pedidos?estado=entregado"],
+    ["Cancelado", 2, "/pedidos?estado=cancelado"],
+  ] as const;
+  // El nombre accesible es la etiqueta y el conteo; el separador queda libre.
+  const nombre = (etiqueta: string, conteo: number) => new RegExp(`^${etiqueta}\\D*${conteo}\\D*$`);
 
-  it("sin búsqueda, cada pestaña filtra por su estado", () => {
-    render(<PestanasEstado />);
-    expect(hrefs()).toEqual([
-      "Todos=/pedidos",
-      "Llegaron=/pedidos?estado=recibido",
-      "Listos=/pedidos?estado=listo",
-      "Se fueron=/pedidos?estado=entregado",
-      "Cancelados=/pedidos?estado=cancelado",
-    ]);
+  it("muestra los cinco filtros en orden, con su conteo y su link", () => {
+    render(<PestanasEstado conteos={conteos} />);
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(5);
+    filtros.forEach(([etiqueta, conteo, href], i) => {
+      const link = screen.getByRole("link", { name: nombre(etiqueta, conteo) });
+      expect(link).toBe(links[i]);
+      expect(link.getAttribute("href")).toBe(href);
+    });
   });
 
-  it("conserva el texto buscado", () => {
-    render(<PestanasEstado texto="ana paz" />);
-    expect(hrefs()[0]).toBe("Todos=/pedidos?q=ana+paz");
-    expect(hrefs()[2]).toBe("Listos=/pedidos?estado=listo&q=ana+paz");
+  it("no existe el filtro Todos", () => {
+    render(<PestanasEstado conteos={conteos} />);
+    expect(screen.queryByRole("link", { name: /Todos/ })).toBeNull();
+  });
+
+  it("los estados sin pedidos muestran 0", () => {
+    render(<PestanasEstado conteos={{ recibido: 0, listo: 0, entregado: 0, cancelado: 0 }} />);
+    for (const [etiqueta] of filtros) screen.getByRole("link", { name: nombre(etiqueta, 0) });
+  });
+
+  it("los filtros por estado conservan el texto buscado", () => {
+    render(<PestanasEstado conteos={conteos} texto="ana paz" />);
+    for (const [etiqueta, conteo, href] of filtros.slice(1)) {
+      expect(screen.getByRole("link", { name: nombre(etiqueta, conteo) }).getAttribute("href")).toBe(`${href}&q=ana+paz`);
+    }
   });
 
   it.each([
-    [undefined, "Todos"],
-    ["listo", "Listos"],
+    [undefined, "Pendientes"],
+    ["listo", "Listo"],
+    ["entregado", "Entregado"],
   ] as const)("con estado %s la activa es %s", (estadoActual, activa) => {
-    render(<PestanasEstado estadoActual={estadoActual} />);
+    render(<PestanasEstado conteos={conteos} estadoActual={estadoActual} />);
     const activas = screen.getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "page");
-    expect(activas.map((l) => l.textContent)).toEqual([activa]);
+    expect(activas).toHaveLength(1);
+    expect(activas[0].textContent).toContain(activa);
   });
 });
 

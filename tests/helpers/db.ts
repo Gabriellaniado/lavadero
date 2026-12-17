@@ -28,9 +28,8 @@ CREATE TABLE "clientes" (
   "telefono" text
 );
 
-CREATE UNIQUE INDEX "clientes_lavadero_telefono_idx"
-  ON "clientes" ("lavadero_id", "telefono")
-  WHERE "telefono" is not null;
+CREATE INDEX "clientes_lavadero_telefono"
+  ON "clientes" ("lavadero_id", "telefono");
 
 CREATE TABLE "pedidos" (
   "id" serial PRIMARY KEY NOT NULL,

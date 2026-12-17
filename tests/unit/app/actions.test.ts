@@ -1,9 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  buscarClienteAction,
-  crearPedidoAction,
-} from "@/app/(app)/pedidos/nuevo/actions";
+import { crearPedidoAction } from "@/app/(app)/pedidos/nuevo/actions";
 import { iniciarSesion } from "@/app/login/actions";
 import {
   obtenerPagosDePedido,
@@ -24,7 +21,7 @@ import { getDb } from "@/db/client";
 import { autenticar } from "@/lib/auth";
 import { ErrorDominio } from "@/lib/errors";
 import { anularPago, registrarPago } from "@/lib/pagos";
-import { buscarClientePorTelefono, crearPedido } from "@/lib/pedidos/crear";
+import { crearPedido } from "@/lib/pedidos/crear";
 import { cancelar, entregar, marcarListo } from "@/lib/pedidos/estado";
 import { getSession, requireLavaderoId } from "@/lib/session";
 import { fakeDb } from "../helpers/fakeDb";
@@ -42,7 +39,6 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/auth", () => ({ autenticar: vi.fn() }));
 vi.mock("@/lib/pagos", () => ({ anularPago: vi.fn(), registrarPago: vi.fn() }));
 vi.mock("@/lib/pedidos/crear", () => ({
-  buscarClientePorTelefono: vi.fn(),
   crearPedido: vi.fn(),
 }));
 vi.mock("@/lib/pedidos/estado", () => ({
@@ -143,14 +139,6 @@ describe("anularPagoAction", () => {
   });
 });
 
-describe("buscarClienteAction", () => {
-  it("busca dentro del lavadero de la sesión", async () => {
-    vi.mocked(buscarClientePorTelefono).mockResolvedValue({ id: 3, nombre: "Ana" });
-    expect(await buscarClienteAction("1123456789")).toEqual({ id: 3, nombre: "Ana" });
-    expect(buscarClientePorTelefono).toHaveBeenCalledWith(db, 1, "1123456789");
-  });
-});
-
 describe("crearPedidoAction", () => {
   const datos = { nombre: "Ana", telefono: "1123456789", total: "5.000" };
   const crear = (campos: Record<string, string>) => crearPedidoAction(null, form(campos));
@@ -168,35 +156,15 @@ describe("crearPedidoAction", () => {
     expect(crearPedido).not.toHaveBeenCalled();
   });
 
-  it("sin teléfono no busca cliente, crea, revalida y redirige a guardado", async () => {
+  it("sin teléfono crea, revalida y redirige a guardado", async () => {
     await expect(crear({ nombre: "Ana", total: "5.000" })).rejects.toThrow("REDIRECT:/pedidos/77/guardado");
-    expect(buscarClientePorTelefono).not.toHaveBeenCalled();
     expect(crearPedido).toHaveBeenCalledWith(db, 1, { nombre: "Ana", telefono: "", total: 5000 });
     expect(revalidadas()).toEqual(["/pedidos", "/caja"]);
   });
 
-  it("teléfono nuevo: crea", async () => {
-    vi.mocked(buscarClientePorTelefono).mockResolvedValue(null);
-    await expect(crear(datos)).rejects.toThrow("REDIRECT:/pedidos/77/guardado");
-  });
-
-  it.each(["Ana", "  aNa "])("teléfono de la misma persona (%j): crea sin preguntar", async (nombre) => {
-    vi.mocked(buscarClientePorTelefono).mockResolvedValue({ id: 3, nombre: "Ana" });
+  it.each(["Ana", "Juan"])("con teléfono crea directamente a nombre de %s, sin verificar de quién es", async (nombre) => {
     await expect(crear({ ...datos, nombre })).rejects.toThrow("REDIRECT:/pedidos/77/guardado");
-  });
-
-  it.each(["", "999"])("teléfono de otra persona con confirmación %j: devuelve el conflicto y no crea", async (confirmarClienteId) => {
-    vi.mocked(buscarClientePorTelefono).mockResolvedValue({ id: 3, nombre: "Beto" });
-    expect(await crear({ ...datos, confirmarClienteId })).toEqual({
-      ok: false,
-      conflictoTelefono: { clienteId: 3, clienteNombre: "Beto" },
-    });
-    expect(crearPedido).not.toHaveBeenCalled();
-  });
-
-  it("teléfono de otra persona, confirmado: crea", async () => {
-    vi.mocked(buscarClientePorTelefono).mockResolvedValue({ id: 3, nombre: "Beto" });
-    await expect(crear({ ...datos, confirmarClienteId: "3" })).rejects.toThrow("REDIRECT:/pedidos/77/guardado");
+    expect(crearPedido).toHaveBeenCalledWith(db, 1, { nombre, telefono: "1123456789", total: 5000 });
   });
 
   it("error de dominio se devuelve y no revalida", async () => {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import type { Estado } from "@/db/schema";
-import { listarPedidos } from "@/lib/pedidos/buscar";
+import { contarPedidosPorEstado, listarPedidos } from "@/lib/pedidos/buscar";
 import {
   crearDbDeTest,
   crearLavadero,
@@ -33,20 +33,28 @@ describe("listado sin filtro", () => {
     expect(await listarPedidos(db, lav)).toEqual([]);
   });
 
-  it("trae todos los estados, por numero descendente", async () => {
+  it("trae sólo recibidos y listos, por numero descendente", async () => {
     // insertados desordenados, para no pasar ordenando por id o fecha
     await pedido(2, "Beto", null, "listo");
     await pedido(4, "Dani", null, "cancelado");
     await pedido(1, "Ana", null, "recibido");
     await pedido(3, "Caro", null, "entregado");
     const res = await listarPedidos(db, lav);
-    expect(res.map((p) => p.numero)).toEqual([4, 3, 2, 1]);
-    expect(res.map((p) => p.estado)).toEqual([
-      "cancelado",
-      "entregado",
-      "listo",
-      "recibido",
-    ]);
+    expect(res.map((p) => p.numero)).toEqual([2, 1]);
+    expect(res.map((p) => p.estado)).toEqual(["listo", "recibido"]);
+  });
+
+  it("con texto y sin estado busca en todos los estados", async () => {
+    await pedido(1, "Ana", null, "recibido");
+    await pedido(2, "Ana", null, "listo");
+    await pedido(3, "Ana", null, "entregado");
+    await pedido(4, "Ana", null, "cancelado");
+    expect(await numeros("ana")).toEqual([4, 3, 2, 1]);
+  });
+
+  it.each(["entregado", "cancelado"] as const)("sin pendientes (sólo un %s) da lista vacía", async (estado) => {
+    await pedido(1, "Ana", null, estado);
+    expect(await listarPedidos(db, lav)).toEqual([]);
   });
 
   it("ordena numéricamente y no como texto", async () => {
@@ -259,5 +267,48 @@ describe("aislamiento", () => {
   it.each(["142", "#142", "Ajena"])("%s no encuentra el pedido ajeno", async (texto) => {
     const res = await listarPedidos(db, lav, { texto });
     expect(res.every((p) => p.id === propio)).toBe(true);
+  });
+});
+
+describe("contarPedidosPorEstado", () => {
+  it("sin pedidos da 0 en todos los estados", async () => {
+    expect(await contarPedidosPorEstado(db, lav)).toEqual({
+      recibido: 0,
+      listo: 0,
+      entregado: 0,
+      cancelado: 0,
+    });
+  });
+
+  it("cuenta por estado, con 0 en los estados sin pedidos", async () => {
+    await pedido(1, "Ana", null, "recibido");
+    await pedido(2, "Beto", null, "recibido");
+    await pedido(3, "Caro", null, "entregado");
+    expect(await contarPedidosPorEstado(db, lav)).toEqual({
+      recibido: 2,
+      listo: 0,
+      entregado: 1,
+      cancelado: 0,
+    });
+  });
+
+  it("no multiplica por la cantidad de pagos", async () => {
+    const p = await pedido(1, "Ana", null, "listo", 3000);
+    await crearPagoDeTest(db, lav, p.id, { monto: 500 });
+    await crearPagoDeTest(db, lav, p.id, { monto: 500 });
+    expect((await contarPedidosPorEstado(db, lav)).listo).toBe(1);
+  });
+
+  it("no cuenta pedidos de otro lavadero", async () => {
+    await pedido(1, "Ana", null, "cancelado");
+    const otro = (await crearLavadero(db)).id;
+    await crearPedidoDeTest(db, otro, { total: 1000, estado: "listo" });
+    await crearPedidoDeTest(db, otro, { total: 1000, estado: "cancelado" });
+    expect(await contarPedidosPorEstado(db, lav)).toEqual({
+      recibido: 0,
+      listo: 0,
+      entregado: 0,
+      cancelado: 1,
+    });
   });
 });

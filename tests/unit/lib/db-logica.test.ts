@@ -4,7 +4,7 @@ import { cajaDelDia } from "@/lib/caja";
 import { anularPago, registrarPago } from "@/lib/pagos";
 import { hashPassword } from "@/lib/password";
 import { listarPedidos } from "@/lib/pedidos/buscar";
-import { buscarClientePorTelefono, crearPedido } from "@/lib/pedidos/crear";
+import { crearPedido } from "@/lib/pedidos/crear";
 import { cancelar, entregar, marcarListo } from "@/lib/pedidos/estado";
 import { saldoDePedido } from "@/lib/saldo";
 import type { Medio } from "@/db/schema";
@@ -265,29 +265,11 @@ describe("crearPedido", () => {
     expect(escrituras(f)[1].metodos.values[0]).toMatchObject({ clienteId: 41, numero: 1 });
   });
 
-  it("teléfono conocido reutiliza el cliente", async () => {
-    const f = fakeDb([lav, [{ id: 12 }], [{ maxNumero: 3 }], [{ id: 92, numero: 4 }]]);
+  it("teléfono y nombre conocidos reutilizan el cliente", async () => {
+    const f = fakeDb([lav, [{ id: 12, nombre: "Ana" }], [{ maxNumero: 3 }], [{ id: 92, numero: 4 }]]);
     await crearPedido(f.db, 1, { nombre: "Ana", telefono: "11 2345-6789", total: 10 });
     expect(escrituras(f)).toHaveLength(1);
     expect(escrituras(f)[0].metodos.values[0]).toMatchObject({ clienteId: 12, numero: 4 });
-  });
-});
-
-describe("buscarClientePorTelefono", () => {
-  it("teléfono inválido no consulta", async () => {
-    const f = fakeDb([]);
-    expect(await buscarClientePorTelefono(f.db, 1, "12")).toBeNull();
-    expect(f.llamadas).toHaveLength(0);
-  });
-
-  it("sin coincidencia da null", async () => {
-    expect(await buscarClientePorTelefono(fakeDb([[]]).db, 1, "1123456789")).toBeNull();
-  });
-
-  it("busca por lavadero y teléfono normalizado", async () => {
-    const f = fakeDb([[{ id: 3, nombre: "Ana" }]]);
-    expect(await buscarClientePorTelefono(f.db, 4, "011 2345-6789")).toEqual({ id: 3, nombre: "Ana" });
-    expect(f.where(0).params).toEqual([4, "5491123456789"]);
   });
 });
 
@@ -298,9 +280,12 @@ describe("listarPedidos", () => {
     return f.where(0).params;
   };
 
-  it("sin filtro sólo filtra por lavadero", async () => {
-    expect(await params()).toEqual([4]);
-    expect(await params({ texto: "   " })).toEqual([4]);
+  it.each([undefined, { texto: "   " }])("sin estado ni búsqueda (%j) trae sólo los pendientes", async (filtro) => {
+    const p = await params(filtro);
+    expect(p).toContain(4);
+    expect(p.flat()).toEqual(expect.arrayContaining(["recibido", "listo"]));
+    expect(p.flat()).not.toContain("entregado");
+    expect(p.flat()).not.toContain("cancelado");
   });
 
   it("agrega el estado", async () => {

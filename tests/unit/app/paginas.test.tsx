@@ -23,7 +23,7 @@ import {
 import { getDb } from "@/db/client";
 import { cajaDelDia } from "@/lib/caja";
 import { ErrorDominio } from "@/lib/errors";
-import { listarPedidos } from "@/lib/pedidos/buscar";
+import { contarPedidosPorEstado, listarPedidos } from "@/lib/pedidos/buscar";
 import { saldoDePedido } from "@/lib/saldo";
 import { requireLavaderoId } from "@/lib/session";
 import { fakeDb } from "../helpers/fakeDb";
@@ -42,7 +42,7 @@ vi.mock("next/link", () => ({
 vi.mock("@/lib/session", () => ({ requireLavaderoId: vi.fn() }));
 vi.mock("@/lib/saldo", () => ({ saldoDePedido: vi.fn() }));
 vi.mock("@/lib/caja", () => ({ cajaDelDia: vi.fn() }));
-vi.mock("@/lib/pedidos/buscar", () => ({ listarPedidos: vi.fn() }));
+vi.mock("@/lib/pedidos/buscar", () => ({ contarPedidosPorEstado: vi.fn(), listarPedidos: vi.fn() }));
 vi.mock("@/components/detalle/datos", async (original) => ({
   ...(await original<typeof import("@/components/detalle/datos")>()),
   obtenerPagosDePedido: vi.fn(),
@@ -96,6 +96,7 @@ beforeEach(() => {
   vi.mocked(obtenerPagosDePedido).mockResolvedValue([]);
   vi.mocked(saldoDePedido).mockResolvedValue(5000);
   vi.mocked(listarPedidos).mockResolvedValue([]);
+  vi.mocked(contarPedidosPorEstado).mockResolvedValue({ recibido: 4, listo: 3, entregado: 5, cancelado: 2 });
 });
 
 describe("guards de sesión", () => {
@@ -110,7 +111,7 @@ describe("guards de sesión", () => {
   ])("%s sin sesión redirige antes de leer datos", async (_ruta, abrir) => {
     vi.mocked(requireLavaderoId).mockRejectedValue(new Error("REDIRECT:/login"));
     await expect(abrir()).rejects.toThrow("REDIRECT:/login");
-    for (const lectura of [getDb, obtenerPedidoDetalle, listarPedidos, cajaDelDia, saldoDePedido]) {
+    for (const lectura of [getDb, obtenerPedidoDetalle, listarPedidos, contarPedidosPorEstado, cajaDelDia, saldoDePedido]) {
       expect(lectura).not.toHaveBeenCalled();
     }
   });
@@ -270,7 +271,16 @@ describe("lista de pedidos", () => {
   it("pasa la búsqueda al buscador y a las pestañas", async () => {
     await abrir({ estado: "listo", q: "ana" });
     expect(recibio("buscador")).toEqual({ estado: "listo", valorInicial: "ana" });
-    expect(recibio("pestanas")).toEqual({ estadoActual: "listo", texto: "ana" });
+    expect(recibio("pestanas")).toEqual({
+      estadoActual: "listo",
+      texto: "ana",
+      conteos: { recibido: 4, listo: 3, entregado: 5, cancelado: 2 },
+    });
+  });
+
+  it("los conteos son del lavadero de la sesión, sin aplicar la búsqueda", async () => {
+    await abrir({ estado: "listo", q: "ana" });
+    expect(contarPedidosPorEstado).toHaveBeenCalledWith(getDb(), 1);
   });
 
   it("sin búsqueda el buscador arranca vacío", async () => {

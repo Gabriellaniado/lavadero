@@ -57,7 +57,7 @@ test.describe("pedidos y cobros", () => {
   });
 
   test("pedido, seña, aviso por WhatsApp, saldo, entrega y caja por medio", async ({ page }) => {
-    await esperarPaso(page, "Llegó");
+    await esperarPaso(page, "Recibido");
     const aviso = link(page, "Avisarle que está lista");
     await expect(aviso).toHaveCount(0);
 
@@ -65,7 +65,7 @@ test.describe("pedidos y cobros", () => {
     await falta(page, "$5.000");
 
     await boton(page, "Ya está lista").click();
-    await esperarPaso(page, "Lista");
+    await esperarPaso(page, "Listo");
 
     // Antes de entregar: el aviso sólo se muestra con el pedido listo.
     await expect(aviso).toHaveAttribute("href", /^https:\/\/wa\.me\/5491123456789(\?|$)/);
@@ -83,8 +83,19 @@ test.describe("pedidos y cobros", () => {
     await expect(texto(page, "Está pago")).toBeVisible();
 
     await boton(page, "Entregar").click();
-    await esperarPaso(page, "Se fue");
+    await esperarPaso(page, "Entregado");
     await expect(aviso).toHaveCount(0);
+
+    // El entregado sale de la lista principal y se ve sólo en su filtro.
+    await ir(page, "/pedidos");
+    const filtros = page.getByRole("navigation", { name: "Filtrar por estado" });
+    const pedidoEnLista = page.locator('a[href="/pedidos/1"]');
+    await expect(texto(page, "No hay pedidos pendientes.")).toBeVisible();
+    await expect(pedidoEnLista).toHaveCount(0);
+    await expect(filtros.getByRole("link", { name: /^Pendientes\D*0\D*$/ })).toBeVisible();
+    await filtros.getByRole("link", { name: /^Entregado\D*1\D*$/ }).click();
+    await expect(page).toHaveURL(/\/pedidos\?estado=entregado$/);
+    await expect(pedidoEnLista).toBeVisible();
 
     await verCaja(page, {
       efectivo: "$3.000",
@@ -137,7 +148,7 @@ test.describe("pedidos y cobros", () => {
     await cancelarPedido(page).click();
     await boton(page, "No, volver").click();
     await expect(boton(page, "Sí, cancelar")).toHaveCount(0);
-    await esperarPaso(page, "Llegó");
+    await esperarPaso(page, "Recibido");
 
     await cancelarPedido(page).click();
     await boton(page, "Sí, cancelar").click();

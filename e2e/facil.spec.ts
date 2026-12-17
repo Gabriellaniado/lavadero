@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import postgres from "postgres";
 import { e2eDatabaseUrl } from "./env";
 import { boton, entrar, ir, limpiarBase, link, llenarAlta, sembrarPedido, texto } from "./helpers";
@@ -40,52 +40,38 @@ test.describe("H09 pedido guardado", () => {
 
 });
 
-test.describe("H09 teléfono de otra persona", () => {
-  const pregunta = "Ese teléfono es de Ana Pérez. ¿Es la misma persona?";
-
-  async function contar(): Promise<{ pedidos: number; clientes: number }> {
-    const [fila] = await sql<{ pedidos: number; clientes: number }[]>`
-      select (select count(*)::int from pedidos) as pedidos, (select count(*)::int from clientes) as clientes`;
-    return { pedidos: fila.pedidos, clientes: fila.clientes };
-  }
-
-  async function intentarComoJuan(page: Page): Promise<void> {
-    await ir(page, "/pedidos/nuevo");
-    await llenarAlta(page, { nombre: "Juan Gómez", total: "6.500" });
-    await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("Juan Gómez");
-    await boton(page, "Guardar pedido").click();
-    await expect(page.getByText(pregunta)).toBeVisible();
-  }
-
+test.describe("H16 teléfono compartido", () => {
   test.beforeEach(async () => {
     await sembrarPedido(sql);
   });
 
-  test("Sí guarda el pedido para ese cliente", async ({ page }) => {
-    await intentarComoJuan(page);
-    await boton(page, "Sí, es Ana Pérez").click();
+  test("un pedido de Juan con el teléfono de Ana se guarda a nombre de Juan, sin preguntar", async ({ page }) => {
+    await ir(page, "/pedidos/nuevo");
+    await llenarAlta(page, { nombre: "Juan Gómez", total: "6.500" });
+    await boton(page, "Guardar pedido").click();
+
     await expect(page).toHaveURL(/\/pedidos\/2\/guardado$/);
-    expect(await contar()).toEqual({ pedidos: 2, clientes: 1 });
-    const filas = await sql<{ nombre: string; total: number }[]>`
-      select c.nombre, p.total from pedidos p join clientes c on c.id = p.cliente_id where p.id = 2`;
-    expect(filas).toEqual([{ nombre: "Ana Pérez", total: 6500 }]);
+    const filas = await sql<{ id: number; nombre: string; telefono: string; total: number }[]>`
+      select p.id, c.nombre, c.telefono, p.total
+      from pedidos p join clientes c on c.id = p.cliente_id order by p.id`;
+    expect(filas).toEqual([
+      { id: 1, nombre: "Ana Pérez", telefono: "5491123456789", total: 8000 },
+      { id: 2, nombre: "Juan Gómez", telefono: "5491123456789", total: 6500 },
+    ]);
   });
 
-  test("No vuelve al formulario intacto, con foco en el teléfono y sin guardar nada", async ({ page }) => {
-    await intentarComoJuan(page);
-    await boton(page, "No, cambiar el teléfono").click();
+  test("escribir el teléfono de un cliente no sugiere ni completa el nombre", async ({ page }) => {
+    await ir(page, "/pedidos/nuevo");
+    const telefono = page.getByLabel("Teléfono");
+    await telefono.fill("011 15-2345-6789");
+    await telefono.blur();
+    // Da tiempo a que saliera un debounce o una server action, si todavía existieran.
+    await page.waitForTimeout(800);
+    await page.waitForLoadState("networkidle");
 
-    await expect(page.getByText(pregunta)).toHaveCount(0);
-    await expect(page).toHaveURL(/\/pedidos\/nuevo$/);
-    await expect(page.getByLabel("Teléfono")).toHaveValue("011 15-2345-6789");
-    await expect(page.getByLabel("Teléfono")).toBeFocused();
-    await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("Juan Gómez");
-    await expect(page.getByLabel("Total")).toHaveValue("6.500");
-    expect(await contar()).toEqual({ pedidos: 1, clientes: 1 });
-    const [cliente] = await sql<{ nombre: string }[]>`select nombre from clientes`;
-    expect(cliente.nombre).toBe("Ana Pérez");
+    await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("");
+    await expect(page.getByText(/Ana Pérez/)).toHaveCount(0);
   });
-
 });
 
 test("un pedido de otro lavadero da 404", async ({ page }) => {

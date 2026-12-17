@@ -46,7 +46,7 @@ test.describe("cancelar con pagos vigentes", () => {
     await expect(mensaje(page, /pagos? vigentes?/i)).toBeVisible();
     await falta(page, "$5.000");
     await expect(cancelarPedido(page)).toHaveCount(0);
-    await esperarPaso(page, "Llegó");
+    await esperarPaso(page, "Recibido");
 
     // Navegación de cliente, sin recargar: el estado de cliente (el error) podría sobrevivir.
     await link(page, "Ver pagos").click();
@@ -70,7 +70,7 @@ test.describe("pantalla vieja", () => {
     await expect(texto(page, "Está pago")).toBeVisible();
 
     await boton(page, "Ya está lista").click();
-    await esperarPaso(page, "Lista");
+    await esperarPaso(page, "Listo");
     await expect(boton(page, "Entregar")).toBeVisible();
 
     const otra = await page.context().newPage();
@@ -85,7 +85,7 @@ test.describe("pantalla vieja", () => {
     await expect(link(page, "Cobrar $8.000")).toBeVisible();
     await expect(texto(page, "Está pago")).toHaveCount(0);
     await expect(boton(page, "Entregar")).toHaveCount(0);
-    await esperarPaso(page, "Lista");
+    await esperarPaso(page, "Listo");
   });
 });
 

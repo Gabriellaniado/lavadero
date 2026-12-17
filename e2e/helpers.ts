@@ -97,7 +97,6 @@ export async function llenarAlta(
   page: Page,
   datos: { nombre?: string; telefono?: string; total?: string } = {},
 ): Promise<void> {
-  // El nombre va antes que el teléfono: con el campo vacío, el formulario lo autocompleta.
   await page.getByLabel("Nombre", { exact: true }).fill(datos.nombre ?? "Ana Pérez");
   await page.getByLabel("Teléfono").fill(datos.telefono ?? "011 15-2345-6789");
   await page.getByLabel("Total").fill(datos.total ?? "8.000");
