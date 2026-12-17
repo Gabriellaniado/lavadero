@@ -191,6 +191,13 @@ describe("BotonAnularPago", () => {
     expect(anularPagoAction).not.toHaveBeenCalled();
   });
 
+  it("H23: Cancelar va a la izquierda y Confirmar a la derecha", async () => {
+    montar();
+    await click("button", "Anular");
+    const orden = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(orden.filter((t) => t === "Cancelar" || t === "Confirmar")).toEqual(["Cancelar", "Confirmar"]);
+  });
+
   it("Cancelar cierra la confirmación sin anular", async () => {
     montar();
     await click("button", "Anular");

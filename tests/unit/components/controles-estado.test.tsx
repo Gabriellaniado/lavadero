@@ -205,6 +205,13 @@ describe("entregar", () => {
     expect(entregarAction).not.toHaveBeenCalled();
   });
 
+  it("H23: No va a la izquierda y Sí, entregar a la derecha", async () => {
+    montar(listo);
+    await click("Entregar");
+    const orden = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(orden.filter((t) => t === "No" || t === "Sí, entregar")).toEqual(["No", "Sí, entregar"]);
+  });
+
   it("No cierra la pregunta sin entregar", async () => {
     montar(listo);
     await click("Entregar");
@@ -265,6 +272,13 @@ describe("cancelar pedido", () => {
     await click("Cancelar pedido");
     screen.getByText("¿Seguro que querés cancelar este pedido?");
     expect(cancelarAction).not.toHaveBeenCalled();
+  });
+
+  it("H23: No, volver va a la izquierda y Sí, cancelar a la derecha", async () => {
+    montar();
+    await click("Cancelar pedido");
+    const orden = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(orden.filter((t) => t === "No, volver" || t === "Sí, cancelar")).toEqual(["No, volver", "Sí, cancelar"]);
   });
 
   it("No, volver cierra la confirmación sin cancelar", async () => {

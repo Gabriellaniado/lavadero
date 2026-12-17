@@ -133,6 +133,13 @@ describe("BotonSalir", () => {
     expect(cerrarSesion).not.toHaveBeenCalled();
   });
 
+  it("H23: No va a la izquierda y Sí, salir a la derecha", async () => {
+    render(<BotonSalir />);
+    await click("Salir");
+    const orden = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(orden.filter((t) => t === "No" || t === "Sí, salir")).toEqual(["No", "Sí, salir"]);
+  });
+
   it("No cierra la pregunta y sigue la sesión", async () => {
     render(<BotonSalir />);
     await click("Salir");
