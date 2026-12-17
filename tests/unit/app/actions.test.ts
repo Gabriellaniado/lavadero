@@ -37,6 +37,7 @@ vi.mock("@/lib/session", () => ({
   requireLavaderoId: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({ autenticar: vi.fn() }));
+vi.mock("@/lib/intentos-login", () => ({ registrarIntento: vi.fn(async () => true), limpiarIntentos: vi.fn() }));
 vi.mock("@/lib/pagos", () => ({ anularPago: vi.fn(), registrarPago: vi.fn() }));
 vi.mock("@/lib/pedidos/crear", () => ({
   crearPedido: vi.fn(),
@@ -123,7 +124,7 @@ describe("registrarPagoAction", () => {
 describe("anularPagoAction", () => {
   it("anula con el lavadero de la sesión y revalida", async () => {
     expect(await anularPagoAction(5, 9)).toEqual({ ok: true });
-    expect(anularPago).toHaveBeenCalledWith(db, 1, 9);
+    expect(anularPago).toHaveBeenCalledWith(db, 1, 9, { pedidoId: 5 });
     expect(revalidadas()).toEqual(delPedido5);
   });
 

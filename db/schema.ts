@@ -88,3 +88,10 @@ export const pagos = pgTable("pagos", {
     .defaultNow(),
   anuladoAt: timestamp("anulado_at", { withTimezone: true }),
 });
+
+// Intentos de login por usuario normalizado, exista o no (sin FK).
+export const intentosLogin = pgTable("intentos_login", {
+  usuario: text("usuario").primaryKey(),
+  intentos: integer("intentos").notNull(),
+  desde: timestamp("desde", { withTimezone: true }).notNull(),
+});
