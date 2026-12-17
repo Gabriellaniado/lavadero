@@ -1,13 +1,16 @@
-import { and, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BotonComprobante } from "@/components/detalle/comprobante/BotonComprobante";
+import {
+  obtenerPedidoDetalle,
+  parsearPedidoId,
+} from "@/components/detalle/datos";
 import { getDb } from "@/db/client";
-import { pedidos } from "@/db/schema";
+import { linkComprobante } from "@/lib/comprobante";
+import { saldoDePedido } from "@/lib/saldo";
 import { requireLavaderoId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-
-const MAX_INT4 = 2147483647;
 
 export default async function PedidoGuardadoPage({
   params,
@@ -16,24 +19,30 @@ export default async function PedidoGuardadoPage({
 }) {
   const lavaderoId = await requireLavaderoId();
   const { id } = await params;
-  const pedidoId = Number(id);
+  const pedidoId = parsearPedidoId(id);
 
-  if (!Number.isInteger(pedidoId) || pedidoId <= 0 || pedidoId > MAX_INT4) {
+  if (pedidoId === null) {
     notFound();
   }
 
-  const [pedido] = await getDb()
-    .select({
-      id: pedidos.id,
-      numero: pedidos.numero,
-    })
-    .from(pedidos)
-    .where(and(eq(pedidos.id, pedidoId), eq(pedidos.lavaderoId, lavaderoId)))
-    .limit(1);
+  const pedido = await obtenerPedidoDetalle(lavaderoId, pedidoId);
 
   if (!pedido) {
     notFound();
   }
+
+  const puedeMandarComprobante =
+    pedido.estado === "recibido" || pedido.estado === "listo";
+  const comprobanteHref = puedeMandarComprobante
+    ? linkComprobante({
+        telefono: pedido.clienteTelefono,
+        cliente: pedido.clienteNombre,
+        numero: pedido.numero,
+        lavadero: pedido.lavaderoNombre,
+        total: pedido.total,
+        saldo: await saldoDePedido(getDb(), lavaderoId, pedido.id),
+      })
+    : null;
 
   return (
     <section className="flex min-h-[calc(100vh-2rem)] flex-col justify-between py-6">
@@ -60,6 +69,9 @@ export default async function PedidoGuardadoPage({
       </div>
 
       <div className="mt-8 space-y-3">
+        {puedeMandarComprobante ? (
+          <BotonComprobante href={comprobanteHref} numero={pedido.numero} />
+        ) : null}
         <Link
           href={`/pedidos/${pedido.id}`}
           className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white transition-colors duration-150 ease-out hover:bg-sky-800 active:scale-[0.98]"

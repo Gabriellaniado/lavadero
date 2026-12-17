@@ -44,7 +44,10 @@ Estado de un **Pedido** que no se va a hacer. Sólo puede cancelarse un **Pedido
 
 **Pago**:
 Dinero que un **Cliente** entrega a cuenta de un **Pedido**, por un medio determinado. Un **Pedido** puede tener varios.
-_Avoid_: Venta, seña (una seña es un **Pago**)
+_Avoid_: Venta
+
+**Seña**:
+Un **Pago** parcial hecho antes de retirar un **Pedido**.
 
 **Anulación**:
 Dejar sin efecto un **Pago** mal cargado, conservando el registro de que existió.

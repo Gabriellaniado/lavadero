@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { BarraPedido } from "@/components/detalle/BarraPedido";
+import { BotonComprobante } from "@/components/detalle/comprobante/BotonComprobante";
 import {
   obtenerPedidoDetalle,
   obtenerTienePagosVigentes,
@@ -10,6 +11,7 @@ import { formatearPesos } from "@/components/detalle/formato";
 import { PasosPedido } from "@/components/detalle/PasosPedido";
 import { getDb } from "@/db/client";
 import { linkAviso } from "@/lib/aviso";
+import { linkComprobante } from "@/lib/comprobante";
 import { saldoDePedido } from "@/lib/saldo";
 import { requireLavaderoId } from "@/lib/session";
 
@@ -49,6 +51,19 @@ export default async function DetallePedidoPage({
           lavadero: pedido.lavaderoNombre,
         })
       : null;
+
+  const puedeMandarComprobante =
+    pedido.estado === "recibido" || pedido.estado === "listo";
+  const comprobanteHref = puedeMandarComprobante
+    ? linkComprobante({
+        telefono: pedido.clienteTelefono,
+        cliente: pedido.clienteNombre,
+        numero: pedido.numero,
+        lavadero: pedido.lavaderoNombre,
+        total: pedido.total,
+        saldo,
+      })
+    : null;
 
   return (
     <div className="space-y-5">
@@ -113,6 +128,10 @@ export default async function DetallePedidoPage({
         tienePagosVigentes={tienePagosVigentes}
         avisoHref={avisoHref}
       />
+
+      {puedeMandarComprobante ? (
+        <BotonComprobante href={comprobanteHref} numero={pedido.numero} />
+      ) : null}
     </div>
   );
 }
