@@ -45,15 +45,15 @@ export default async function CobrarPedidoPage({
       />
 
       <div className="space-y-3">
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+        <h1 className="text-2xl font-bold tracking-tight text-tinta">
           {pedido.clienteNombre}
         </h1>
 
-        <div className="flex items-baseline justify-between gap-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3.5">
-          <span className="text-base font-medium text-neutral-600">
+        <div className="flex items-baseline justify-between gap-3 rounded-tarjeta bg-superficie px-5 py-4 shadow-tarjeta">
+          <span className="text-base font-medium text-secundario">
             Falta cobrar
           </span>
-          <span className="text-2xl font-bold tracking-tight text-neutral-900 tabular-nums">
+          <span className="text-2xl font-bold tracking-tight text-deuda tabular-nums">
             {formatearPesos(saldo)}
           </span>
         </div>

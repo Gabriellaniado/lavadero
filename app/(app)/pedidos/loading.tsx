@@ -7,40 +7,34 @@ export default function PedidosLoading() {
         className="animate-pulse motion-reduce:animate-none space-y-4"
       >
         <div className="flex items-center justify-between gap-3">
-          <div className="h-8 w-28 rounded-lg bg-slate-200" />
-          <div className="h-11 w-24 rounded-xl bg-slate-200" />
+          <div className="h-8 w-28 rounded-full bg-burbuja-oscuro/60" />
+          <div className="h-11 w-24 rounded-full bg-burbuja-oscuro/60" />
         </div>
 
-        <div className="h-12 w-full rounded-xl bg-slate-200" />
+        <div className="h-12 w-full rounded-full bg-superficie shadow-suave" />
 
         <div className="flex gap-2 overflow-hidden pb-1">
           {[0, 1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="h-11 w-28 shrink-0 rounded-full bg-slate-200"
+              className="h-11 w-28 shrink-0 rounded-full bg-superficie shadow-suave"
             />
           ))}
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {[0, 1, 2, 3].map((i) => (
             <div
               key={i}
-              className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+              className="flex min-h-[116px] items-center gap-3.5 rounded-tarjeta bg-superficie p-3.5 shadow-tarjeta"
             >
-              <div className="flex items-start gap-3">
-                <div className="h-11 w-11 shrink-0 rounded-full bg-slate-200" />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className="h-5 w-12 rounded bg-slate-200" />
-                    <div className="h-5 w-16 rounded-full bg-slate-200" />
-                  </div>
-                  <div className="h-4 w-36 rounded bg-slate-200" />
-                  <div className="h-3.5 w-28 rounded bg-slate-100" />
-                </div>
-                <div className="flex shrink-0 flex-col items-end space-y-2">
-                  <div className="h-5 w-16 rounded bg-slate-200" />
-                  <div className="h-5 w-20 rounded-full bg-slate-100" />
+              <div className="h-[88px] w-[88px] shrink-0 rounded-full bg-burbuja-claro" />
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <div className="h-4 w-36 rounded-full bg-burbuja-claro" />
+                <div className="h-3 w-28 rounded-full bg-fondo" />
+                <div className="flex items-end justify-between pt-1">
+                  <div className="h-5 w-20 rounded-full bg-burbuja-claro" />
+                  <div className="h-6 w-24 rounded-full bg-fondo" />
                 </div>
               </div>
             </div>

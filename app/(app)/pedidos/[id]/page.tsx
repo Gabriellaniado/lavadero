@@ -94,7 +94,7 @@ export default async function DetallePedidoPage({
       {avisoCobro ? (
         <p
           role="status"
-          className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-900"
+          className="rounded-tarjeta border border-pagado/25 bg-pagado/10 px-4 py-3 text-base font-semibold text-pagado"
         >
           Cobraste {formatearPesos(avisoCobro.monto)} en{" "}
           {ETIQUETAS_MEDIO[avisoCobro.medio]}
@@ -103,10 +103,10 @@ export default async function DetallePedidoPage({
 
       <div className="space-y-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+          <h1 className="text-2xl font-bold tracking-tight text-tinta">
             {pedido.clienteNombre}
           </h1>
-          <p className="text-sm text-neutral-500">
+          <p className="text-sm text-tinta/75">
             Entró {haceCuanto(pedido.createdAt, new Date())}
           </p>
         </div>
@@ -117,16 +117,16 @@ export default async function DetallePedidoPage({
           saldo > 0 ? (
             <section
               aria-label="Saldo del pedido"
-              className="rounded-2xl border border-neutral-200 bg-neutral-50 px-5 py-4 text-center"
+              className="rounded-tarjeta bg-superficie px-5 py-5 text-center shadow-tarjeta"
             >
-              <p className="text-base font-medium text-neutral-600">
+              <p className="text-sm font-semibold text-secundario">
                 Falta cobrar
               </p>
-              <p className="mt-1 text-4xl font-bold tracking-tight text-neutral-900 tabular-nums">
+              <p className="mt-1 text-4xl font-bold tracking-tight text-deuda tabular-nums">
                 {formatearPesos(saldo)}
               </p>
               {saldo < pedido.total ? (
-                <p className="mt-1.5 text-sm text-neutral-500 tabular-nums">
+                <p className="mt-1.5 text-sm text-secundario tabular-nums">
                   Total {formatearPesos(pedido.total)}
                 </p>
               ) : null}
@@ -134,11 +134,11 @@ export default async function DetallePedidoPage({
           ) : (
             <section
               aria-label="Saldo del pedido"
-              className="flex items-center justify-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-emerald-900"
+              className="flex items-center justify-center gap-2.5 rounded-tarjeta border border-pagado/25 bg-superficie px-5 py-4 text-pagado shadow-tarjeta"
             >
               <span
                 aria-hidden="true"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-pagado text-white"
               >
                 <svg
                   viewBox="0 0 20 20"

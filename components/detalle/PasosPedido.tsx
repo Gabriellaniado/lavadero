@@ -10,10 +10,10 @@ const PASOS: ReadonlyArray<{ estado: Exclude<Estado, "cancelado">; etiqueta: str
 export function PasosPedido({ estado }: { estado: Estado }) {
   if (estado === "cancelado") {
     return (
-      <div className="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-neutral-100 px-4 py-4 text-neutral-700">
+      <div className="flex items-center gap-3 rounded-tarjeta bg-superficie px-4 py-4 text-tinta shadow-suave">
         <span
           aria-hidden="true"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-neutral-600"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tinta/10 text-tinta"
         >
           <svg
             viewBox="0 0 20 20"
@@ -26,7 +26,7 @@ export function PasosPedido({ estado }: { estado: Estado }) {
             <path d="M6 6l8 8M14 6l-8 8" />
           </svg>
         </span>
-        <p className="text-base font-semibold text-neutral-800">
+        <p className="text-base font-semibold text-tinta">
           Este pedido se canceló
         </p>
       </div>
@@ -38,7 +38,7 @@ export function PasosPedido({ estado }: { estado: Estado }) {
   return (
     <ol
       aria-label="Pasos"
-      className="grid grid-cols-3 rounded-2xl border border-neutral-200 bg-neutral-50/80 px-2 py-4"
+      className="grid grid-cols-3 rounded-tarjeta bg-superficie px-2 py-4 shadow-suave"
     >
       {PASOS.map((paso, indice) => {
         const esActual = indice === indiceActual;
@@ -56,7 +56,7 @@ export function PasosPedido({ estado }: { estado: Estado }) {
               <span
                 aria-hidden="true"
                 className={`absolute top-4 right-1/2 left-0 h-1 -translate-y-1/2 ${
-                  lineaIzquierdaActiva ? "bg-sky-700" : "bg-neutral-200"
+                  lineaIzquierdaActiva ? "bg-accion" : "bg-burbuja-claro"
                 }`}
               />
             ) : null}
@@ -64,7 +64,7 @@ export function PasosPedido({ estado }: { estado: Estado }) {
               <span
                 aria-hidden="true"
                 className={`absolute top-4 right-0 left-1/2 h-1 -translate-y-1/2 ${
-                  lineaDerechaActiva ? "bg-sky-700" : "bg-neutral-200"
+                  lineaDerechaActiva ? "bg-accion" : "bg-burbuja-claro"
                 }`}
               />
             ) : null}
@@ -73,10 +73,10 @@ export function PasosPedido({ estado }: { estado: Estado }) {
               aria-hidden="true"
               className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition-colors duration-200 ${
                 completado
-                  ? "bg-sky-700 text-white"
+                  ? "bg-accion text-white"
                   : esActual
-                    ? "bg-sky-700 text-white ring-4 ring-sky-100"
-                    : "border-2 border-neutral-300 bg-white text-neutral-400"
+                    ? "bg-accion text-white ring-4 ring-burbuja-claro"
+                    : "border-2 border-burbuja-oscuro bg-superficie text-secundario"
               }`}
             >
               {completado ? (
@@ -94,17 +94,17 @@ export function PasosPedido({ estado }: { estado: Estado }) {
               ) : esActual ? (
                 <span className="h-2.5 w-2.5 rounded-full bg-white" />
               ) : (
-                <span className="h-2 w-2 rounded-full bg-neutral-300" />
+                <span className="h-2 w-2 rounded-full bg-burbuja-oscuro" />
               )}
             </span>
 
             <span
               className={`text-sm leading-tight ${
                 esActual
-                  ? "font-bold text-sky-900"
+                  ? "font-bold text-tinta"
                   : completado
-                    ? "font-semibold text-neutral-700"
-                    : "font-medium text-neutral-500"
+                    ? "font-semibold text-numero"
+                    : "font-medium text-secundario"
               }`}
             >
               {paso.etiqueta}

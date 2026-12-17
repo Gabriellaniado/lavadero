@@ -8,7 +8,7 @@ export default async function NuevoPedidoPage() {
 
   return (
     <section className="space-y-5">
-      <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+      <h1 className="text-2xl font-bold tracking-tight text-tinta">
         Nuevo pedido
       </h1>
       <FormularioNuevoPedido />

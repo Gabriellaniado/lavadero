@@ -7,10 +7,10 @@ import { parsearMonto } from "@/lib/monto";
 import { crearPedidoAction, type EstadoCrearPedido } from "./actions";
 
 const CLASE_INPUT =
-  "min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-lg text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none";
+  "min-h-[52px] w-full rounded-full border border-tinta/15 bg-superficie px-5 py-3 text-base text-tinta shadow-suave placeholder:text-secundario focus:border-accion focus:ring-2 focus:ring-accion/20 focus:outline-none";
 
 const CLASE_INPUT_ERROR =
-  "min-h-[52px] w-full rounded-xl border border-red-400 bg-white px-4 py-3 text-lg text-neutral-900 placeholder:text-neutral-400 focus:border-red-600 focus:ring-2 focus:ring-red-600/20 focus:outline-none";
+  "min-h-[52px] w-full rounded-full border border-deuda bg-superficie px-5 py-3 text-base text-tinta shadow-suave placeholder:text-secundario focus:border-deuda focus:ring-2 focus:ring-deuda/20 focus:outline-none";
 
 export function FormularioNuevoPedido() {
   const [state, formAction, isPending] = useActionState<
@@ -52,7 +52,7 @@ export function FormularioNuevoPedido() {
       <div className="space-y-1.5">
         <label
           htmlFor="nombre"
-          className="block text-base font-semibold text-neutral-900"
+          className="block text-base font-semibold text-tinta"
         >
           Nombre
         </label>
@@ -73,7 +73,7 @@ export function FormularioNuevoPedido() {
           <p
             id="error-nombre"
             role="alert"
-            className="text-sm font-medium text-red-700"
+            className="text-sm font-semibold text-deuda"
           >
             {mensajeError}
           </p>
@@ -83,10 +83,10 @@ export function FormularioNuevoPedido() {
       <div className="space-y-1.5">
         <label
           htmlFor="telefono"
-          className="block text-base font-semibold text-neutral-900"
+          className="block text-base font-semibold text-tinta"
         >
           Teléfono{" "}
-          <span className="font-normal text-neutral-500">(opcional)</span>
+          <span className="font-normal text-tinta/75">(opcional)</span>
         </label>
         <input
           id="telefono"
@@ -109,7 +109,7 @@ export function FormularioNuevoPedido() {
           <p
             id="error-telefono"
             role="alert"
-            className="text-sm font-medium text-red-700"
+            className="text-sm font-semibold text-deuda"
           >
             {mensajeError}
           </p>
@@ -119,7 +119,7 @@ export function FormularioNuevoPedido() {
       <div className="space-y-1.5">
         <label
           htmlFor="total"
-          className="block text-base font-semibold text-neutral-900"
+          className="block text-base font-semibold text-tinta"
         >
           Total ($)
         </label>
@@ -142,7 +142,7 @@ export function FormularioNuevoPedido() {
           <p
             id="error-total"
             role="alert"
-            className="text-sm font-medium text-red-700"
+            className="text-sm font-semibold text-deuda"
           >
             {mensajeError}
           </p>
@@ -152,10 +152,10 @@ export function FormularioNuevoPedido() {
       <div className="space-y-1.5">
         <label
           htmlFor="senia"
-          className="block text-base font-semibold text-neutral-900"
+          className="block text-base font-semibold text-tinta"
         >
           Seña ($){" "}
-          <span className="font-normal text-neutral-500">(opcional)</span>
+          <span className="font-normal text-tinta/75">(opcional)</span>
         </label>
         <input
           id="senia"
@@ -186,7 +186,7 @@ export function FormularioNuevoPedido() {
           <p
             id="aviso-senia-mayor"
             aria-live="polite"
-            className="text-sm font-medium text-red-700"
+            className="text-sm font-semibold text-deuda"
           >
             La seña no puede ser mayor que el total.
           </p>
@@ -195,7 +195,7 @@ export function FormularioNuevoPedido() {
           <p
             id="error-senia"
             role="alert"
-            className="text-sm font-medium text-red-700"
+            className="text-sm font-semibold text-deuda"
           >
             {mensajeError}
           </p>
@@ -214,7 +214,7 @@ export function FormularioNuevoPedido() {
       {errorGeneral ? (
         <p
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-base text-red-700"
+          className="rounded-2xl border border-deuda/25 bg-deuda/10 px-4 py-3 text-base font-medium text-deuda"
         >
           {errorGeneral}
         </p>
@@ -223,7 +223,7 @@ export function FormularioNuevoPedido() {
       <button
         type="submit"
         disabled={isPending}
-        className="min-h-[54px] w-full rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white transition-colors duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+        className="min-h-[54px] w-full rounded-full bg-accion px-5 py-3.5 text-lg font-bold text-white shadow-suave transition-colors duration-150 ease-out hover:bg-numero active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isPending ? "Guardando..." : "Guardar pedido"}
       </button>

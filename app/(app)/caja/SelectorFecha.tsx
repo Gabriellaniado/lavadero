@@ -35,12 +35,12 @@ export function SelectorFecha({ fecha, hoy }: SelectorFechaProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-wrap items-end gap-2 rounded-2xl border border-neutral-200 bg-neutral-50 p-3.5"
+      className="flex flex-wrap items-end gap-2 rounded-tarjeta bg-superficie p-4 shadow-suave"
     >
       <div className="flex flex-1 flex-col gap-1">
         <label
           htmlFor="fecha"
-          className="text-sm font-medium text-neutral-700"
+          className="text-sm font-semibold text-tinta"
         >
           Fecha
         </label>
@@ -54,13 +54,13 @@ export function SelectorFecha({ fecha, hoy }: SelectorFechaProps) {
             setValor(nuevaFecha);
             navegar(nuevaFecha);
           }}
-          className="min-h-12 w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-base text-neutral-900 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+          className="min-h-12 w-full rounded-full border border-tinta/15 bg-fondo/50 px-4 py-2 text-base text-tinta focus:border-accion focus:ring-2 focus:ring-accion/20 focus:outline-none"
         />
       </div>
 
       <button
         type="submit"
-        className="min-h-12 rounded-xl bg-sky-700 px-4 py-2 text-base font-semibold text-white transition-colors duration-150 ease-out hover:bg-sky-800 active:scale-[0.97]"
+        className="min-h-12 rounded-full bg-accion px-5 py-2 text-base font-bold text-white transition-colors duration-150 ease-out hover:bg-numero active:scale-[0.97]"
       >
         Ver
       </button>
@@ -72,7 +72,7 @@ export function SelectorFecha({ fecha, hoy }: SelectorFechaProps) {
             setValor(hoy);
             router.push("/caja");
           }}
-          className="min-h-12 rounded-xl border border-neutral-300 bg-white px-4 py-2 text-base font-semibold text-neutral-700 transition-colors duration-150 ease-out hover:bg-neutral-100 active:scale-[0.97]"
+          className="min-h-12 rounded-full border border-tinta/15 bg-superficie px-5 py-2 text-base font-semibold text-tinta transition-colors duration-150 ease-out hover:bg-burbuja-claro active:scale-[0.97]"
         >
           Hoy
         </button>

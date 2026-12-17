@@ -77,12 +77,12 @@ export default async function PedidosPage({
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+        <h1 className="text-2xl font-bold tracking-[1px] text-tinta">
           Pedidos
         </h1>
         <Link
           href="/pedidos/nuevo"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-sky-700 px-4 py-2 text-base font-semibold text-white transition-colors duration-150 ease-out hover:bg-sky-800 active:scale-[0.98]"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-accion px-4 py-2.5 text-sm font-bold tracking-wide uppercase text-white shadow-suave transition-colors duration-150 ease-out hover:bg-numero active:scale-[0.98]"
         >
           + Nuevo
         </Link>

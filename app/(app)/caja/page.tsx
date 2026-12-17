@@ -53,11 +53,11 @@ export default async function CajaPage({
   return (
     <div className="space-y-5">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+        <h1 className="text-2xl font-bold tracking-tight text-tinta">
           Caja del día
         </h1>
         {etiquetaFecha ? (
-          <p className="text-base text-neutral-600">{etiquetaFecha}</p>
+          <p className="text-base text-tinta/75">{etiquetaFecha}</p>
         ) : null}
       </header>
 
@@ -66,32 +66,32 @@ export default async function CajaPage({
       {errorMensaje ? (
         <div
           role="alert"
-          className="rounded-2xl border border-red-200 bg-red-50 p-4 text-base text-red-700"
+          className="rounded-tarjeta border border-deuda/25 bg-deuda/10 p-4 text-base font-medium text-deuda"
         >
           {errorMensaje}
         </div>
       ) : caja ? (
         <>
           <section aria-label="Resumen del día" className="space-y-4">
-            <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-              <p className="text-sm font-medium text-neutral-600">Cobrado</p>
-              <p className="mt-1 text-3xl font-bold tabular-nums text-neutral-900">
+            <div className="rounded-tarjeta bg-superficie p-5 shadow-tarjeta">
+              <p className="text-sm font-semibold text-secundario">Cobrado</p>
+              <p className="mt-1 text-3xl font-bold tabular-nums text-tinta">
                 {formatearPesos(caja.cobrado)}
               </p>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
-              <h2 className="border-b border-neutral-200 px-4 py-3.5 text-base font-semibold text-neutral-900">
+            <div className="overflow-hidden rounded-tarjeta bg-superficie shadow-tarjeta">
+              <h2 className="border-b border-tinta/10 px-5 py-3.5 text-base font-bold text-tinta">
                 Cobrado por medio de pago
               </h2>
-              <dl className="divide-y divide-neutral-200">
+              <dl className="divide-y divide-tinta/10">
                 {FILAS_CAJA.map(({ etiqueta, monto }) => (
                   <div
                     key={etiqueta}
-                    className="flex items-center justify-between px-4 py-3.5 text-base"
+                    className="flex items-center justify-between px-5 py-3.5 text-base"
                   >
-                    <dt className="text-neutral-700">{etiqueta}</dt>
-                    <dd className="font-semibold tabular-nums text-neutral-900">
+                    <dt className="text-secundario">{etiqueta}</dt>
+                    <dd className="font-bold tabular-nums text-tinta">
                       {formatearPesos(monto(caja.porMedio))}
                     </dd>
                   </div>
@@ -100,14 +100,14 @@ export default async function CajaPage({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-            <h2 className="text-sm font-semibold text-amber-900">
+          <section className="rounded-tarjeta border border-deuda/20 bg-superficie p-5 shadow-tarjeta">
+            <h2 className="text-sm font-bold text-deuda">
               Te deben en total
             </h2>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-neutral-900">
+            <p className="mt-1 text-2xl font-bold tabular-nums text-deuda">
               {formatearPesos(caja.porCobrar)}
             </p>
-            <p className="mt-1 text-xs text-neutral-600">
+            <p className="mt-1 text-xs text-secundario">
               Suma de todos los pedidos con saldo pendiente
             </p>
           </section>

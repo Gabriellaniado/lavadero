@@ -19,8 +19,8 @@ export async function SeccionPagos({
 
   if (listaPagos.length === 0) {
     return (
-      <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-5 py-8 text-center">
-        <p className="text-base font-medium text-neutral-600">
+      <div className="rounded-tarjeta bg-superficie px-5 py-8 text-center shadow-suave">
+        <p className="text-base font-medium text-secundario">
           Todavía no pagó nada.
         </p>
       </div>
@@ -35,27 +35,27 @@ export async function SeccionPagos({
         return (
           <li
             key={pago.id}
-            className={`space-y-3 rounded-2xl border p-4 ${
+            className={`space-y-3 rounded-tarjeta p-4 ${
               anulado
-                ? "border-neutral-200 bg-neutral-50/80"
-                : "border-neutral-200 bg-white"
+                ? "border border-tinta/10 bg-superficie/60"
+                : "bg-superficie shadow-tarjeta"
             }`}
           >
             <div className="space-y-1">
               <p
                 className={
                   anulado
-                    ? "text-lg font-semibold text-neutral-500 tabular-nums line-through"
-                    : "text-lg font-semibold text-neutral-900 tabular-nums"
+                    ? "text-lg font-semibold text-secundario tabular-nums line-through"
+                    : "text-lg font-bold text-tinta tabular-nums"
                 }
               >
                 {formatearPesos(pago.monto)} · {ETIQUETAS_MEDIO[pago.medio]}
               </p>
-              <p className="text-sm text-neutral-500 tabular-nums">
+              <p className="text-sm text-secundario tabular-nums">
                 {formatearFechaHora(pago.createdAt)}
               </p>
               {pago.anuladoAt ? (
-                <p className="text-sm text-neutral-500 tabular-nums">
+                <p className="text-sm text-secundario tabular-nums">
                   Anulado el {formatearFechaHora(pago.anuladoAt)}
                 </p>
               ) : null}

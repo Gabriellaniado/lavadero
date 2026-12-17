@@ -10,18 +10,18 @@ export default function PedidoGuardadoLoading() {
         className="flex flex-1 animate-pulse motion-reduce:animate-none flex-col justify-between"
       >
         <div className="space-y-6 text-center">
-          <div className="mx-auto h-16 w-16 rounded-full bg-neutral-200" />
-          <div className="mx-auto h-9 w-52 rounded-lg bg-neutral-200" />
-          <div className="space-y-3 rounded-3xl border border-neutral-200 bg-neutral-50 px-6 py-8">
-            <div className="mx-auto h-5 w-40 rounded bg-neutral-200" />
-            <div className="mx-auto h-16 w-28 rounded-xl bg-neutral-200" />
+          <div className="mx-auto h-14 w-14 rounded-full bg-burbuja-oscuro/60" />
+          <div className="mx-auto h-8 w-52 rounded-full bg-burbuja-oscuro/60" />
+          <div className="flex flex-col items-center gap-5 rounded-tarjeta bg-superficie px-6 py-8 shadow-tarjeta">
+            <div className="h-5 w-40 rounded-full bg-fondo" />
+            <div className="h-44 w-44 rounded-full bg-burbuja-claro" />
           </div>
         </div>
 
         <div className="mt-8 space-y-3">
-          <div className="h-14 w-full rounded-2xl bg-neutral-200" />
-          <div className="h-14 w-full rounded-2xl bg-neutral-200" />
-          <div className="h-14 w-full rounded-2xl bg-neutral-200" />
+          <div className="h-14 w-full rounded-full bg-superficie shadow-suave" />
+          <div className="h-14 w-full rounded-full bg-burbuja-oscuro/60" />
+          <div className="h-14 w-full rounded-full bg-superficie shadow-suave" />
         </div>
       </div>
     </section>

@@ -40,10 +40,10 @@ export default async function PagosPedidoPage({
       />
 
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+        <h1 className="text-2xl font-bold tracking-tight text-tinta">
           Pagos
         </h1>
-        <p className="text-base text-neutral-600">{pedido.clienteNombre}</p>
+        <p className="text-base text-tinta/75">{pedido.clienteNombre}</p>
       </div>
 
       <SeccionPagos pedidoId={pedido.id} pagos={listaPagos} />

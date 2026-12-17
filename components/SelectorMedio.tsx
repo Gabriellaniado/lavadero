@@ -32,7 +32,7 @@ export function SelectorMedio({
 
   return (
     <fieldset className="space-y-3" aria-describedby={errorId}>
-      <legend className="text-base font-semibold text-neutral-900">
+      <legend className="text-base font-semibold text-tinta">
         {legend}
       </legend>
 
@@ -42,10 +42,10 @@ export function SelectorMedio({
           return (
             <label
               key={opcion.valor}
-              className={`flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3.5 transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.98] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-700 motion-reduce:transition-none motion-reduce:active:scale-100 ${
+              className={`flex min-h-[56px] cursor-pointer items-center gap-3 rounded-full border-2 px-5 py-3.5 shadow-suave transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.98] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accion motion-reduce:transition-none motion-reduce:active:scale-100 ${
                 seleccionado
-                  ? "border-sky-700 bg-sky-50/70 text-sky-950"
-                  : "border-neutral-200 bg-white text-neutral-800 hover:border-neutral-300"
+                  ? "border-accion bg-burbuja-claro text-tinta"
+                  : "border-tinta/10 bg-superficie text-tinta hover:border-accion/40"
               }`}
             >
               <input
@@ -76,7 +76,7 @@ export function SelectorMedio({
         <p
           id={errorId}
           role="alert"
-          className="text-sm font-medium text-red-700"
+          className="text-sm font-semibold text-deuda"
         >
           {error}
         </p>

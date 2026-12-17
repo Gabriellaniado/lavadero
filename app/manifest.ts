@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Gestión de pedidos y cobros para lavaderos de ropa",
     start_url: "/pedidos",
     display: "standalone",
-    background_color: "#fafafa",
-    theme_color: "#171717",
+    background_color: "#e8f6f5",
+    theme_color: "#0f3d46",
     icons: [
       {
         src: "/icon-192.svg",

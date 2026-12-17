@@ -7,38 +7,38 @@ export default function CajaLoading() {
         className="animate-pulse motion-reduce:animate-none space-y-5"
       >
         <div className="space-y-2">
-          <div className="h-8 w-36 rounded-lg bg-neutral-200" />
-          <div className="h-4 w-40 rounded bg-neutral-200" />
+          <div className="h-8 w-36 rounded-full bg-burbuja-oscuro/60" />
+          <div className="h-4 w-40 rounded-full bg-burbuja-claro" />
         </div>
 
-        <div className="h-12 w-full rounded-xl bg-neutral-200" />
+        <div className="h-20 w-full rounded-tarjeta bg-superficie shadow-suave" />
 
-        <div className="grid grid-cols-2 gap-3">
-          {[0, 1].map((i) => (
-            <div
-              key={i}
-              className="space-y-2 rounded-2xl border border-neutral-200 bg-white p-4"
-            >
-              <div className="h-4 w-20 rounded bg-neutral-200" />
-              <div className="h-8 w-24 rounded bg-neutral-200" />
-            </div>
-          ))}
-        </div>
-
-        <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
-          <div className="border-b border-neutral-200 px-4 py-3.5">
-            <div className="h-5 w-48 rounded bg-neutral-200" />
+        <div className="space-y-4">
+          <div className="space-y-2 rounded-tarjeta bg-superficie p-5 shadow-tarjeta">
+            <div className="h-4 w-20 rounded-full bg-burbuja-claro" />
+            <div className="h-9 w-28 rounded-full bg-burbuja-oscuro/60" />
           </div>
-          <div className="divide-y divide-neutral-200">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between px-4 py-3.5"
-              >
-                <div className="h-4 w-36 rounded bg-neutral-200" />
-                <div className="h-4 w-16 rounded bg-neutral-200" />
-              </div>
-            ))}
+
+          <div className="overflow-hidden rounded-tarjeta bg-superficie shadow-tarjeta">
+            <div className="border-b border-tinta/10 px-5 py-3.5">
+              <div className="h-5 w-48 rounded-full bg-burbuja-claro" />
+            </div>
+            <div className="divide-y divide-tinta/10">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="flex items-center justify-between px-5 py-3.5"
+                >
+                  <div className="h-4 w-36 rounded-full bg-fondo" />
+                  <div className="h-4 w-16 rounded-full bg-burbuja-claro" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2 rounded-tarjeta bg-superficie p-5 shadow-tarjeta">
+            <div className="h-4 w-32 rounded-full bg-burbuja-claro" />
+            <div className="h-8 w-24 rounded-full bg-burbuja-oscuro/60" />
           </div>
         </div>
       </div>

@@ -11,7 +11,7 @@ export function LoginForm() {
       <div className="space-y-1.5">
         <label
           htmlFor="usuario"
-          className="block text-sm font-medium text-neutral-700"
+          className="block text-sm font-semibold text-tinta"
         >
           Usuario
         </label>
@@ -23,7 +23,7 @@ export function LoginForm() {
           autoCapitalize="none"
           autoCorrect="off"
           required
-          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+          className="min-h-[52px] w-full rounded-full border border-tinta/15 bg-superficie px-5 py-3 text-base text-tinta placeholder:text-secundario focus:border-accion focus:ring-2 focus:ring-accion/20 focus:outline-none"
           placeholder="Tu usuario"
         />
       </div>
@@ -31,7 +31,7 @@ export function LoginForm() {
       <div className="space-y-1.5">
         <label
           htmlFor="password"
-          className="block text-sm font-medium text-neutral-700"
+          className="block text-sm font-semibold text-tinta"
         >
           Contraseña
         </label>
@@ -41,7 +41,7 @@ export function LoginForm() {
           type="password"
           autoComplete="current-password"
           required
-          className="min-h-[52px] w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+          className="min-h-[52px] w-full rounded-full border border-tinta/15 bg-superficie px-5 py-3 text-base text-tinta placeholder:text-secundario focus:border-accion focus:ring-2 focus:ring-accion/20 focus:outline-none"
           placeholder="Tu contraseña"
         />
       </div>
@@ -49,7 +49,7 @@ export function LoginForm() {
       {state?.error ? (
         <p
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          className="rounded-2xl border border-deuda/25 bg-deuda/10 px-4 py-3 text-sm font-medium text-deuda"
         >
           {state.error}
         </p>
@@ -58,7 +58,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="min-h-[52px] w-full rounded-2xl bg-sky-700 px-5 py-3 text-base font-semibold text-white transition-colors duration-150 ease-out hover:bg-sky-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-[52px] w-full rounded-full bg-accion px-5 py-3 text-base font-bold text-white shadow-suave transition-colors duration-150 ease-out hover:bg-numero active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending ? "Ingresando..." : "Ingresar"}
       </button>

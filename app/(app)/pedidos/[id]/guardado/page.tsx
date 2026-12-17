@@ -49,24 +49,29 @@ export default async function PedidoGuardadoPage({
   return (
     <section className="flex min-h-[calc(100vh-2rem)] flex-col justify-between py-6">
       <div className="space-y-6 text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-pagado/15 text-2xl font-bold text-pagado">
           <span aria-hidden="true">✓</span>
         </div>
 
-        <h1 className="text-3xl font-bold tracking-tight text-neutral-900">
+        <h1 className="text-2xl font-bold tracking-tight text-tinta">
           ¡Pedido guardado!
         </h1>
 
-        <div className="rounded-3xl border border-sky-200 bg-sky-50 px-6 py-8">
-          <p className="text-lg font-semibold text-sky-900">
+        <div className="flex flex-col items-center gap-5 rounded-tarjeta bg-superficie px-6 py-8 shadow-tarjeta">
+          <p className="text-base font-semibold text-secundario">
             Escribí en la bolsa:
           </p>
-          <p
-            data-testid="numero-bolsa"
-            className="mt-2 text-7xl font-extrabold tabular-nums tracking-tight text-sky-700"
-          >
-            {pedido.numero}
-          </p>
+          <div data-testid="burbuja" className="burbuja-grande">
+            <span className="mt-2 text-xs font-semibold tracking-[3px] text-tinta">
+              BOLSA
+            </span>
+            <p
+              data-testid="numero-bolsa"
+              className="text-6xl leading-[1.05] font-extrabold tabular-nums tracking-tight text-numero"
+            >
+              {pedido.numero}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -76,13 +81,13 @@ export default async function PedidoGuardadoPage({
         ) : null}
         <Link
           href={`/pedidos/${pedido.id}`}
-          className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-sky-700 px-5 py-3.5 text-lg font-semibold text-white transition-colors duration-150 ease-out hover:bg-sky-800 active:scale-[0.98]"
+          className="flex min-h-[54px] w-full items-center justify-center rounded-full bg-accion px-5 py-3.5 text-lg font-bold text-white shadow-suave transition-colors duration-150 ease-out hover:bg-numero active:scale-[0.98]"
         >
           Ver el pedido
         </Link>
         <Link
           href="/pedidos"
-          className="flex min-h-[54px] w-full items-center justify-center rounded-2xl border border-neutral-300 bg-white px-5 py-3.5 text-lg font-semibold text-neutral-800 transition-colors duration-150 ease-out hover:bg-neutral-50 active:scale-[0.98]"
+          className="flex min-h-[54px] w-full items-center justify-center rounded-full border border-tinta/15 bg-superficie px-5 py-3.5 text-lg font-semibold text-tinta shadow-suave transition-colors duration-150 ease-out hover:bg-burbuja-claro active:scale-[0.98]"
         >
           Ir al inicio
         </Link>

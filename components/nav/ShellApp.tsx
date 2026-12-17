@@ -5,9 +5,9 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 const ITEMS = [
-  { href: "/pedidos", etiqueta: "Pedidos", emoji: "🧺" },
-  { href: "/pedidos/nuevo", etiqueta: "Nuevo", emoji: "➕" },
-  { href: "/caja", etiqueta: "Caja", emoji: "💵" },
+  { href: "/pedidos", etiqueta: "Pedidos" },
+  { href: "/pedidos/nuevo", etiqueta: "Nuevo" },
+  { href: "/caja", etiqueta: "Caja" },
 ] as const;
 
 function esRutaDePedido(pathname: string): boolean {
@@ -35,16 +35,16 @@ export function ShellApp({ botonSalir, children }: Props) {
 
   if (ocultarChrome) {
     return (
-      <div className="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 shadow-sm">
+      <div className="mx-auto flex min-h-screen max-w-md flex-col bg-fondo">
         <main className="flex-1 p-4">{children}</main>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col bg-slate-50 shadow-sm">
-      <header className="flex items-center justify-between bg-sky-700 px-4 py-3 text-white shadow-sm">
-        <span className="text-base font-bold tracking-tight text-white">
+    <div className="mx-auto flex min-h-screen max-w-md flex-col bg-fondo">
+      <header className="flex items-center justify-between rounded-b-[26px] bg-tinta px-[18px] py-3.5 text-fondo shadow-suave">
+        <span className="text-base font-bold tracking-[3px] uppercase text-fondo">
           Lavadero
         </span>
         {botonSalir}
@@ -54,9 +54,9 @@ export function ShellApp({ botonSalir, children }: Props) {
 
       <nav
         aria-label="Menú"
-        className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md border-t border-neutral-200 bg-white/95 backdrop-blur-sm"
+        className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md rounded-t-tarjeta bg-superficie shadow-barra"
       >
-        <div className="grid grid-cols-3 gap-1 px-2 py-1.5">
+        <div className="grid grid-cols-3 gap-1.5 p-[9px]">
           {ITEMS.map((item) => {
             const activo = esItemActivo(pathname, item.href);
             const esNuevo = item.href === "/pedidos/nuevo";
@@ -65,17 +65,15 @@ export function ShellApp({ botonSalir, children }: Props) {
                 key={item.href}
                 href={item.href}
                 aria-current={activo ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-sm font-semibold transition-colors duration-150 ease-out active:scale-[0.97] ${
+                className={`flex min-h-[54px] items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-bold transition-colors duration-150 ease-out active:scale-[0.97] ${
                   esNuevo
-                    ? "bg-sky-700 text-white hover:bg-sky-800"
+                    ? "bg-accion text-white hover:bg-numero"
                     : activo
-                      ? "bg-sky-50 text-sky-700"
-                      : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900"
+                      ? "bg-burbuja-claro text-tinta"
+                      : "text-tinta hover:bg-fondo"
                 }`}
               >
-                <span aria-hidden="true" className="text-xl leading-none">
-                  {item.emoji}
-                </span>
+                {esNuevo ? <span aria-hidden="true">+</span> : null}
                 <span>{item.etiqueta}</span>
               </Link>
             );

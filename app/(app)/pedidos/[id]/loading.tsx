@@ -6,30 +6,30 @@ export default function DetallePedidoLoading() {
         aria-hidden="true"
         className="animate-pulse motion-reduce:animate-none space-y-5"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="h-10 w-24 rounded-xl bg-neutral-200" />
-          <div className="h-6 w-24 rounded-lg bg-neutral-200" />
+        <div className="flex items-center justify-between gap-3 rounded-full bg-tinta/15 p-2 pr-5">
+          <div className="h-11 w-24 rounded-full bg-burbuja-oscuro/60" />
+          <div className="h-5 w-24 rounded-full bg-burbuja-oscuro/60" />
         </div>
 
         <div className="space-y-4">
-          <div className="h-8 w-44 rounded-lg bg-neutral-200" />
+          <div className="h-8 w-44 rounded-full bg-burbuja-oscuro/60" />
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2 rounded-tarjeta bg-superficie p-4 shadow-suave">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-10 rounded-xl bg-neutral-200" />
+              <div key={i} className="h-10 rounded-full bg-burbuja-claro" />
             ))}
           </div>
 
-          <div className="flex flex-col items-center gap-2 rounded-2xl border border-neutral-200 bg-neutral-50 px-5 py-6">
-            <div className="h-4 w-24 rounded bg-neutral-200" />
-            <div className="h-10 w-36 rounded-lg bg-neutral-200" />
-            <div className="h-3.5 w-24 rounded bg-neutral-200" />
+          <div className="flex flex-col items-center gap-2 rounded-tarjeta bg-superficie px-5 py-6 shadow-tarjeta">
+            <div className="h-4 w-24 rounded-full bg-fondo" />
+            <div className="h-10 w-36 rounded-full bg-burbuja-claro" />
+            <div className="h-3.5 w-24 rounded-full bg-fondo" />
           </div>
         </div>
 
         <div className="space-y-3">
-          <div className="h-14 w-full rounded-2xl bg-neutral-200" />
-          <div className="h-14 w-full rounded-2xl bg-neutral-200" />
+          <div className="h-14 w-full rounded-full bg-burbuja-oscuro/60" />
+          <div className="h-14 w-full rounded-full bg-superficie shadow-suave" />
         </div>
       </div>
     </div>
