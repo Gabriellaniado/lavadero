@@ -17,18 +17,18 @@
     "db:seed": "tsx db/seed.ts"
   },
   "dependencies": {
-    "@neon/config": "^1.16.0",
-    "@neon/env": "^2.1.27",
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30",
     "drizzle-orm": "^0.45.4",
     "iron-session": "^8.0.4",
-    "next": "^16.0.0",
+    "next": "^16.5.3",
     "postgres": "^3.4.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.3.0",
-    "@playwright/test": "^1.52.0",
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.0.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
